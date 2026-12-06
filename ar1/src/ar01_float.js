@@ -251,7 +251,8 @@ function applyLetters(p) {
 const RULER_BASE = new THREE.Vector3(0.53, 0.14, 0.54), GHOST_AT = new THREE.Vector3(0.72, 0.14, 0.54), ORBIT_H = 1.75, EARTH_H = 1.70;
 const matRuler = new THREE.MeshBasicMaterial({ color: ICE_LIGHT, transparent: true, opacity: 0, toneMapped: false });
 const matBand = new THREE.MeshBasicMaterial({ color: ICE, transparent: true, opacity: 0, toneMapped: false });
-const matGhost = new THREE.MeshBasicMaterial({ color: ICE_LIGHT, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+// shaded (not flat) and 60 % so the body keeps its form on a bright camera image; depthWrite: only its front surface shows
+const matGhost = new THREE.MeshStandardMaterial({ color: new THREE.Color('#1f4e72'), emissive: new THREE.Color('#0d2436'), roughness: 0.6, metalness: 0, transparent: true, opacity: 0, depthWrite: true });   // deep blue: darker than the ice-blue page (light-on-light vanished)
 for (const m of [matRuler, matBand, matGhost]) m.clippingPlanes = PAGE_CLIP;
 const rulerGroup = new THREE.Group(); rulerGroup.position.copy(RULER_BASE); rulerGroup.visible = false; pod.add(rulerGroup);
 const rulerBar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 1, 0.014).translate(0, 0.5, 0), matRuler); rulerGroup.add(rulerBar);
@@ -283,7 +284,7 @@ function applyRuler(p) {
   matRuler.opacity = 0.95 * Math.min(1, r.bar * 3);
   const pulse = 0.75 + 0.25 * Math.sin(p.t / 1000 * Math.PI * 2 * 0.6);
   matBand.opacity = r.label * pulse; band.visible = orbitMark.visible = earthMark.visible = r.label > 0.001;
-  matGhost.opacity = 0.32 * r.ghost;
+  matGhost.opacity = 0.72 * r.ghost;
 }
 
 // ---------- hairline labels (DOM + SVG, projected from pod-local anchors every frame) ----------

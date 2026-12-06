@@ -3,19 +3,76 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AR1 FLOAT · viewer (no tracking)</title>
+<title>AR1 · Wake up in the pod · Would You Survive?</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #d9f1ff;
+    font: 14px/1.4 "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; -webkit-tap-highlight-color: transparent; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #ar { position: fixed; inset: 0; }
+  #ar video { object-fit: cover; }
+  .ui { position: fixed; left: 0; right: 0; z-index: 10; text-align: center; pointer-events: none; }
+  [hidden] { display: none !important; }
+  /* start screen */
+  #start { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 40%, #12324a 0%, #000 70%); pointer-events: auto; padding: 24px; }
+  #start .k { letter-spacing: .18em; font-size: 12px; color: #8ecbef; }
+  #start h1 { margin: 0; font: 700 34px/1.05 system-ui, sans-serif; letter-spacing: .02em; color: #fff; }
+  #start p { margin: 0; max-width: 320px; color: #b8d9ee; }
+  button { font: 700 14px/1 inherit; letter-spacing: .14em; color: #041018; background: #8ecbef; border: 0; border-radius: 999px;
+    padding: 16px 26px; pointer-events: auto; cursor: pointer; }
+  button:disabled { background: #2a4252; color: #8ecbef; }
+  button.ghost { background: transparent; color: #8ecbef; border: 1px solid #8ecbef; }
+  /* captions: CAPCOM bottom, narrative top; dark backing keeps contrast on any camera image */
+  #caption, #note, #status { display: inline-block; max-width: min(92vw, 560px); padding: 8px 12px; border-radius: 8px;
+    background: rgba(2, 10, 16, .78); opacity: 0; transition: opacity .35s; }
+  #caption.on, #note.on, #status.on { opacity: 1; }
+  #cap-wrap { bottom: calc(18px + env(safe-area-inset-bottom)); }
+  #caption::before { content: "CAPCOM  "; color: #8ecbef; font-size: 11px; letter-spacing: .14em; }
+  #note-wrap { top: calc(14px + env(safe-area-inset-top)); }
+  #note { font-style: italic; color: #fff; }
+  #status-wrap { top: 42%; }
+  #unzip-wrap { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  #unzip { box-shadow: 0 0 0 6px rgba(142, 203, 239, .25); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 14px rgba(142, 203, 239, 0); } }
+  /* COULD YOU? card */
+  #card { inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); pointer-events: auto; }
+  #card .box { max-width: 340px; margin: 16px; padding: 22px; border-radius: 14px; background: #06131c; border: 1px solid #8ecbef; text-align: left; }
+  #card .k { letter-spacing: .16em; font-size: 12px; color: #8ecbef; }
+  #card h2 { margin: 8px 0 18px; font: 700 22px/1.2 system-ui, sans-serif; color: #fff; }
+  #card .row { display: flex; gap: 10px; flex-wrap: wrap; }
 </style>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
 } }
 </script>
 </head>
 <body>
+<div id="ar"></div>
+<div id="start" class="ui">
+  <div class="k">WOULD YOU SURVIVE? · AR 1 · FLOAT · 06:00 GMT</div>
+  <h1>Wake up in the pod</h1>
+  <p>Turn your sound on. Then point your phone at page 9 and hold it about 30 cm above the book.</p>
+  <button id="start-btn" disabled>LOADING…</button>
+</div>
+<div id="note-wrap" class="ui"><span id="note"></span></div>
+<div id="status-wrap" class="ui"><span id="status"></span></div>
+<div id="unzip-wrap" class="ui"><button id="unzip" hidden>TAP TO UNZIP</button></div>
+<div id="cap-wrap" class="ui"><span id="caption"></span></div>
+<div id="card" class="ui" hidden><div class="box">
+  <div id="card-q">
+    <div class="k">COULD YOU? 1</div>
+    <h2>Could you sleep standing up, strapped to a wall?</h2>
+    <div class="row"><button id="ans-could">I COULD</button><button id="ans-couldnt" class="ghost">I COULDN'T</button></div>
+  </div>
+  <div id="card-done" hidden>
+    <div class="k">MISSION LOG · saved on this phone</div>
+    <h2>Back to the page. Orbit 02 is at 07:30.</h2>
+    <div class="row"><button id="restart">RESTART</button><button id="exit" class="ghost">EXIT</button></div>
+  </div>
+</div></div>
 <script type="module" src="./src/ar01_float.js"></script>
 </body>
 </html>

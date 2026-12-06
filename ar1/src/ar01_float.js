@@ -44,7 +44,7 @@ function overshoot(t, a, b, settle, over = 0.05) {
 }
 
 // ---------- pure timelines ----------
-export function poseAt(t, zipAt = T.zipA) {
+export function poseAt(t, zipAt = T.zipA, rulerAt = 1e12) {
   const Z = zipBeats(zipAt);
   const glow = 0.30 + 0.32 * bump2(t, T.glowA, T.glowB + 700) + 0.12 * easeInOut(k(t, T.riseA, T.riseB));
   const rise = overshoot(t, T.riseA, T.riseB, T.riseSettle, 0.05);
@@ -71,7 +71,20 @@ export function poseAt(t, zipAt = T.zipA) {
   };
   const breathe = Math.sin(2 * Math.PI * t / 4200);
   const idle = { a: Math.sin(2 * Math.PI * t / 9000), b: Math.sin(2 * Math.PI * t / 13000 + 1.3) };
-  return { t, glow, rise, riseTilt, arm, zip, flap, drift, breathe, idle };
+  // script beats that exist only on the 75 s timeline
+  const exp = MODE === 'exp' ? 1 : 0;
+  // FLOAT letters (0:03-0:12): one by one they lift 2 cm and tilt up, weightless; slide aside and fade as the pod rises (0:12-0:15.5)
+  const aside = easeInOut(k(t, 12000, 15500));
+  const floatL = [0, 1, 2, 3, 4].map(i => { const a = 3000 + i * 220;
+    return { u: easeInOut(k(t, a, a + 2600)), aside, op: exp * clamp01((t - a) / 700) * (1 - aside) }; });
+  // hairline labels (0:18-0:26 draw on one by one; fade before TAP TO UNZIP at 0:40)
+  const labels = [0, 1, 2, 3].map(i => { const a = 18500 + i * 1600, out = 1 - k(t, 39200, 40000);
+    return { line: exp * easeOut(k(t, a, a + 600)) * out, text: exp * k(t, a + 400, a + 900) * out }; });
+  // +5 cm ruler draws on (0.8 s), Earth ghost fades in after it
+  const ruler = { bar: exp * easeInOut(k(t, rulerAt, rulerAt + 800)), ghost: exp * easeInOut(k(t, rulerAt + 300, rulerAt + 1500)), label: exp * k(t, rulerAt + 800, rulerAt + 1300) };
+  // LED strip: blue -> white morning light at 1:00 (3 s)
+  const led = exp * easeInOut(k(t, 60000, 63000));
+  return { t, glow, rise, riseTilt, arm, zip, flap, drift, breathe, idle, floatL, labels, ruler, led };
 }
 
 // ---------- renderer / scene ----------
@@ -88,12 +101,14 @@ scene.background = new THREE.Color('#000000');
 const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 10);
 camera.position.set(0.0, 0.46, 0.24);
 camera.lookAt(0, 0.02, -0.005);
+const CAM0 = camera.position.clone(), CAM_AT = new THREE.Vector3(0, 0.02, -0.005);
 const CAM = QS.get('cam');
 if (CAM === 'side') { camera.position.set(0.42, 0.06, 0.0); camera.lookAt(0, 0.05, 0); }
 if (CAM === 'top') { camera.position.set(0, 0.5, 0.0001); camera.lookAt(0, 0, 0); }
 
 const lights = new THREE.Group(); scene.add(lights);           // moved into MindAR's scene in AR mode
-lights.add(new THREE.HemisphereLight('#cfe9ff', '#06080c', 0.55));
+const HEMI_NIGHT = new THREE.Color('#cfe9ff'), HEMI_MORNING = new THREE.Color('#fff4e6');
+const hemi = new THREE.HemisphereLight('#cfe9ff', '#06080c', 0.55); lights.add(hemi);
 const key = new THREE.DirectionalLight('#ffffff', 1.6); key.position.set(0.25, 0.6, 0.45); lights.add(key);
 const rim = new THREE.DirectionalLight(ICE, 1.4); rim.position.set(-0.4, 0.25, -0.5); lights.add(rim);
 
@@ -116,6 +131,9 @@ glow.rotation.x = -Math.PI / 2; glow.position.y = 0.002; worldRoot.add(glow);
 const matPanel = new THREE.MeshStandardMaterial({ color: '#c9d3da', roughness: 0.75, metalness: 0.05 });
 const matDark = new THREE.MeshStandardMaterial({ color: '#2b3440', roughness: 0.6, metalness: 0.2 });
 const matLED = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: ICE_LIGHT, emissiveIntensity: 2.2 });
+const ledMats = [matLED];
+const LED_BLUE = new THREE.Color('#3f97d6');       // night blue (reads as blue even at emissive 2.2)                          // LED strip: blue -> white at 1:00 (Forma 'led' added on load)
+const WHITE = new THREE.Color('#ffffff');
 const matBag = new THREE.MeshStandardMaterial({ color: '#7f97ab', roughness: 0.9, side: THREE.DoubleSide });
 const matPhotoA = new THREE.MeshStandardMaterial({ color: '#e8d9b8', roughness: 0.8 });
 const matPhotoB = new THREE.MeshStandardMaterial({ color: '#b9d4c4', roughness: 0.8 });
@@ -144,7 +162,7 @@ let podShellLoaded = Promise.resolve(null);
 if (POD_SRC === 'forma') {
   const prep = (g) => { g.scene.traverse(o => { if (!o.isMesh) return;
     o.material.clippingPlanes = PAGE_CLIP;                                       // same page cut-off as the code materials
-    if (o.material.name === 'led') o.material.emissiveIntensity = 2.2;
+    if (o.material.name === 'led') { o.material.emissiveIntensity = 2.2; ledMats.push(o.material); }
     if (o.material.name === 'display') o.material.emissiveIntensity = 1.4; }); return g.scene; };
   const gl = new GLTFLoader();
   podShellLoaded = Promise.all([gl.loadAsync('./assets/wys_ar01_pod_forma_v002.glb'), gl.loadAsync('./assets/wys_ar01_props_forma_v002.glb')]).then(([gPod, gProps]) => {
@@ -203,6 +221,114 @@ const zipPull = POD_SRC === 'code' ? addBox(0.03, 0.05, 0.02, 0, BAG.y1, BAG.zc 
   : (() => { const g = new THREE.Group(); g.position.set(0, BAG.y1, BAG.zc + bagDepth(BAG.y1) + 0.01); pod.add(g); return g; })();
 // straps that tie the bag to the wall (sides only, so the zip can open)
 if (POD_SRC === 'code') for (const y of [0.55, 1.15]) for (const s of [-1, 1]) addBox(0.05, 0.05, 0.14, s * (BAG.rx + 0.02), y, 0.11, matDark, false);
+
+// ---------- FLOAT letters (Forma GLB: Archivo Black w125, 15 mm cap, 3 mm deep; lie flat on the page, top toward -Z) ----------
+const FLOAT_X = [-0.0405, -0.0225, -0.0015, 0.0205, 0.0405];
+const letters = [];
+const lettersLoaded = new GLTFLoader().loadAsync('./assets/wys_ar01_float_letters_v001.glb').then((g) => {
+  [...'FLOAT'].forEach((ch, i) => {
+    const m = g.scene.getObjectByName('L_' + ch);
+    const mat = new THREE.MeshStandardMaterial({ color: ICE, emissive: new THREE.Color('#24465c'), roughness: 0.35, metalness: 0.1, transparent: true, opacity: 0 });
+    mat.clippingPlanes = PAGE_CLIP;                 // (Material.clone would copy the planes; this keeps the live one)
+    m.traverse(o => { if (o.isMesh) o.material = mat; });
+    m.position.set(0, 0, 0);
+    const holder = new THREE.Group(); holder.add(m); holder.userData.mat = mat; holder.visible = false; worldRoot.add(holder); letters[i] = holder;
+  });
+  return { floatLetters: letters.length };
+});
+function applyLetters(p) {
+  const w = p.t / 1000;
+  letters.forEach((h, i) => { if (!h) return;
+    const f = p.floatL[i], sd = i * 1.7, u = f.u;
+    h.visible = f.op > 0.002; h.userData.mat.opacity = f.op;
+    h.position.set(FLOAT_X[i] * (1 + 0.18 * u) - 0.085 * f.aside, 0.003 + 0.02 * u + 0.002 * Math.sin(w * 0.9 + sd) * u, 0.006 * Math.sin(w * 0.5 + sd) * u - 0.03 * f.aside);
+    h.rotation.set(deg(50) * u + deg(4) * Math.sin(w * 0.7 + sd) * u, deg(10) * Math.sin(w * 0.45 + sd) * u, deg(6) * Math.sin(w * 0.6 + 2 * sd) * u);
+    h.scale.setScalar(1 - 0.3 * f.aside);
+  });
+}
+
+// ---------- +5 cm: ruler beside the floating astronaut + translucent Earth body 5 cm shorter (pod-local, metres) ----------
+const RULER_BASE = new THREE.Vector3(0.53, 0.14, 0.54), GHOST_AT = new THREE.Vector3(0.72, 0.14, 0.54), ORBIT_H = 1.75, EARTH_H = 1.70;
+const matRuler = new THREE.MeshBasicMaterial({ color: ICE_LIGHT, transparent: true, opacity: 0, toneMapped: false });
+const matBand = new THREE.MeshBasicMaterial({ color: ICE, transparent: true, opacity: 0, toneMapped: false });
+const matGhost = new THREE.MeshBasicMaterial({ color: ICE_LIGHT, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+for (const m of [matRuler, matBand, matGhost]) m.clippingPlanes = PAGE_CLIP;
+const rulerGroup = new THREE.Group(); rulerGroup.position.copy(RULER_BASE); rulerGroup.visible = false; pod.add(rulerGroup);
+const rulerBar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 1, 0.014).translate(0, 0.5, 0), matRuler); rulerGroup.add(rulerBar);
+const ticks = [];
+for (let h = 0; h <= ORBIT_H + 1e-6; h += 0.25) { const tk = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.008, 0.01), matRuler); tk.position.y = h; rulerGroup.add(tk); ticks.push(tk); }
+const band = new THREE.Mesh(new THREE.BoxGeometry(0.12, ORBIT_H - EARTH_H, 0.02), matBand); band.position.y = (ORBIT_H + EARTH_H) / 2; rulerGroup.add(band);
+const orbitMark = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.008, 0.008), matRuler); orbitMark.position.set(-0.09, ORBIT_H, 0); rulerGroup.add(orbitMark);   // to the astronaut
+const earthMark = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.008, 0.008), matRuler); earthMark.position.set(0.09, EARTH_H, 0); rulerGroup.add(earthMark);   // to the Earth ghost
+const ghostRoot = new THREE.Group(); ghostRoot.position.copy(GHOST_AT); ghostRoot.rotation.y = -Math.PI / 2; ghostRoot.visible = false; pod.add(ghostRoot);   // profile, facing the ruler (-X): ~0.25 m wide instead of ~1 m with arms out
+const ghostLoaded = new GLTFLoader().loadAsync('./assets/wys_shared_human_cc0_v001.glb').then((gltf) => {
+  // same body, bind pose (standing), facing +Z, feet at 0, 1.70 m: "on Earth", 5 cm shorter
+  const model = gltf.scene; const bonesG = {};
+  model.traverse(o => { if (o.isBone) bonesG[o.name.replace(/\./g, '')] = o; if (o.isSkinnedMesh) { o.material = matGhost; o.frustumCulled = false; o.renderOrder = 2; } });
+  const skm = model.getObjectByProperty('isSkinnedMesh', true);
+  const measure = () => { model.updateMatrixWorld(true); skm.skeleton.update(); skm.computeBoundingBox(); return new THREE.Box3().setFromObject(model, true); };
+  model.updateMatrixWorld(true);
+  const toe = new THREE.Vector3(), ankle = new THREE.Vector3(); bonesG['toeL'].getWorldPosition(toe); bonesG['footL'].getWorldPosition(ankle);
+  const fwd = toe.sub(ankle).setY(0).normalize(); model.rotation.y = -Math.atan2(fwd.x, fwd.z);
+  const b1 = measure(); model.scale.setScalar(EARTH_H / (b1.max.y - b1.min.y));
+  const b2 = measure(); model.position.set(-(b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
+  const b3 = measure(); ghostRoot.add(model);
+  return { ghostHeight: +(b3.max.y - b3.min.y).toFixed(3) };
+});
+function applyRuler(p) {
+  const r = p.ruler;
+  rulerGroup.visible = r.bar > 0.001; ghostRoot.visible = r.ghost > 0.001;
+  rulerBar.scale.y = Math.max(1e-4, ORBIT_H * r.bar);
+  for (const tk of ticks) tk.visible = tk.position.y <= ORBIT_H * r.bar + 1e-6;
+  matRuler.opacity = 0.95 * Math.min(1, r.bar * 3);
+  const pulse = 0.75 + 0.25 * Math.sin(p.t / 1000 * Math.PI * 2 * 0.6);
+  matBand.opacity = r.label * pulse; band.visible = orbitMark.visible = earthMark.visible = r.label > 0.001;
+  matGhost.opacity = 0.32 * r.ghost;
+}
+
+// ---------- hairline labels (DOM + SVG, projected from pod-local anchors every frame) ----------
+const LABELS = [
+  { id: 'bag', text: 'SLEEPING BAG · TIED TO THE WALL', at: [0.31, 1.15, 0.15], off: [64, 40], beat: 0 },
+  { id: 'vent', text: 'AIR VENT', at: [-0.27, 1.80, 0.09], off: [-56, -44], beat: 1 },
+  { id: 'laptop', text: 'LAPTOP', at: [-0.33, 1.04, 0.26], off: [-60, 34], beat: 2 },
+  { id: 'photos', text: 'PHOTOS FROM HOME · VELCRO', at: [0.30, 1.79, 0.045], off: [44, -52], beat: 3 },
+  { id: 'plus5', text: '+5 cm', at: [0.59, (ORBIT_H + EARTH_H) / 2 + 0.14, 0.54], off: [36, -30], beat: 'ruler' },
+  { id: 'earth', text: 'ON EARTH', at: [0.72, 1.86, 0.54], off: [24, -54], beat: 'ruler' },
+];
+const _v = new THREE.Vector3();
+let labelEls = null;
+function buildLabels() {
+  const root = document.getElementById('labels'); if (!root) return;
+  const svg = document.getElementById('hair');
+  labelEls = LABELS.map(l => {
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line'); line.setAttribute('class', 'hl'); svg.appendChild(line);
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); dot.setAttribute('r', '2.5'); dot.setAttribute('class', 'hd'); svg.appendChild(dot);
+    const div = document.createElement('div'); div.className = 'lab' + (l.id === 'plus5' ? ' big' : ''); div.textContent = l.text; root.appendChild(div);
+    return { l, line, dot, div, state: { shown: false, x: 0, y: 0, len: 0 } };
+  });
+}
+function updateLabels(p, hidden) {
+  if (!labelEls) return;
+  const rect = r3.renderer.domElement.getBoundingClientRect(), W = window.innerWidth;
+  for (const e of labelEls) {
+    const b = e.l.beat === 'ruler' ? { line: p.ruler.label, text: p.ruler.label } : p.labels[e.l.beat];
+    _v.set(e.l.at[0], e.l.at[1], e.l.at[2]); pod.localToWorld(_v); _v.project(r3.camera);
+    const ok = !hidden && b.line > 0.001 && _v.z < 1;
+    const ax = rect.left + (_v.x + 1) / 2 * rect.width, ay = rect.top + (1 - _v.y) / 2 * rect.height;
+    const bw = e.div.offsetWidth, bh = e.div.offsetHeight, H = window.innerHeight;
+    let ly = Math.min(H - 70 - bh / 2, Math.max(56 + bh / 2, ay + e.l.off[1]));   // clear of the caption and note bars
+    let left = e.l.off[0] < 0 ? ax + e.l.off[0] - bw : ax + e.l.off[0];
+    left = Math.min(W - 8 - bw, Math.max(8, left));
+    const lx = e.l.off[0] < 0 ? left + bw : left;                                  // hairline meets the box edge nearest the anchor
+    const ex = ax + (lx - ax) * b.line, ey = ay + (ly - ay) * b.line;
+    e.line.setAttribute('x1', ax); e.line.setAttribute('y1', ay); e.line.setAttribute('x2', ex); e.line.setAttribute('y2', ey);
+    e.dot.setAttribute('cx', ax); e.dot.setAttribute('cy', ay);
+    e.line.style.opacity = e.dot.style.opacity = ok ? 1 : 0;
+    e.div.style.opacity = ok ? b.text : 0;
+    e.div.style.transform = `translate(${left}px, ${ly - bh / 2}px)`;
+    e.state = { shown: ok && b.text > 0.5, x: Math.round(left), y: Math.round(ly - bh / 2), w: bw, h: bh, len: Math.round(Math.hypot(ex - ax, ey - ay)), ax: Math.round(ax), ay: Math.round(ay) };
+  }
+}
 
 function applyFlaps(p) {
   const zipY = BAG.y1 - (BAG.y1 - BAG.y0 + 0.08) * clamp01(p.zip);
@@ -295,7 +421,9 @@ function apply(p) {
   glowMat.opacity = p.glow;
   podRoot.position.y = THREE.MathUtils.lerp(-0.075, 0, p.rise);
   podTilt.rotation.set(deg(1.6) * p.riseTilt, 0, deg(-1.1) * p.riseTilt);
-  applyFlaps(p);
+  applyFlaps(p); applyLetters(p); applyRuler(p);
+  for (const m of ledMats) { m.emissive.copy(LED_BLUE).lerp(WHITE, p.led); m.color.copy(LED_BLUE).lerp(WHITE, p.led); m.emissiveIntensity = 1.0 + 1.2 * p.led; }   // white base + 2.2 glow washed the blue out
+  hemi.color.copy(HEMI_NIGHT).lerp(HEMI_MORNING, p.led); hemi.intensity = 0.55 + 0.2 * p.led;
   if (humanReady) {
     applyPose(p);
     figureHome.position.set(0, p.drift.y + 0.004 * p.idle.a, p.drift.z);
@@ -344,12 +472,17 @@ const humanLoaded = new GLTFLoader().loadAsync('./assets/wys_shared_human_cc0_v0
   humanReady = true;
   return { rawHeight: +h.toFixed(3), scale: +sc.toFixed(3), dimsAfter: dims, forward: fwd.toArray().map(v => +v.toFixed(3)), tris: sk.geometry.index.count / 3 };
 });
-const loaded = Promise.all([humanLoaded, podShellLoaded]).then(([info, podInfo]) => ({ ...info, podShell: POD_SRC, ...(podInfo || {}) }));
+const loaded = Promise.all([humanLoaded, podShellLoaded, lettersLoaded, ghostLoaded]).then(([info, podInfo, li, gi]) => ({ ...info, podShell: POD_SRC, ...(podInfo || {}), ...li, ...gi }));
 
 // ---------- resize ----------
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h);
+  if (!CAM) {                                       // default view: keep the approved framing at aspect >= 0.75, pull back on narrow phones
+    const pull = Math.max(1, 0.75 / camera.aspect) ** 0.7;
+    camera.position.copy(CAM0).sub(CAM_AT).multiplyScalar(pull).add(CAM_AT);
+  }
+  camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize); resize();
 
@@ -360,7 +493,7 @@ function updateClip() { worldRoot.updateMatrixWorld(true); _n.set(0, 1, 0).trans
 
 const $ = (id) => document.getElementById(id);
 const AR_WANTED = MODE === 'exp' && QS.get('ar') !== '0';
-const state = { phase: MODE === 'preview' ? 'preview' : 'loading', zipAt: MODE === 'preview' ? T.zipA : Infinity, ar: false, tracking: false, card: false, answer: null };
+const state = { phase: MODE === 'preview' ? 'preview' : 'loading', zipAt: MODE === 'preview' ? T.zipA : Infinity, rulerAt: Infinity, ar: false, tracking: false, card: false, answer: null };
 const audio = MODE === 'exp' ? createAudio('./assets/audio/') : null;
 let r3 = { renderer, scene, camera };             // MindAR swaps in its renderer/scene/camera
 let t0 = null;
@@ -381,8 +514,9 @@ function clockMs() {
 }
 function beginTimeline() {
   if (state.phase === 'running') return;
-  audio.start(); state.phase = 'running'; state.zipAt = Infinity; state.card = false;
+  audio.start(); state.phase = 'running'; state.zipAt = Infinity; state.rulerAt = Infinity; state.card = false;
 }
+function showRuler(t) { if (state.rulerAt !== Infinity) return; state.rulerAt = t; $('plus5btn').hidden = true; }
 function doZip(t) {
   if (state.zipAt !== Infinity) return;
   state.zipAt = Math.max(t, 40000); audio.zip(state.zipAt); $('unzip').hidden = true;
@@ -391,12 +525,15 @@ function tick() {
   const t = clockMs();
   if (state.phase === 'running') {
     if (state.zipAt === Infinity) { $('unzip').hidden = t < 40000; if (t >= 50000) doZip(t); }   // TAP TO UNZIP, opens by itself at 0:50
+    if (state.zipAt !== Infinity && state.rulerAt === Infinity) {             // +5 cm toggle after the drift; reveals itself 3 s later
+      $('plus5btn').hidden = t < state.zipAt + 4500; if (t >= state.zipAt + 7500) showRuler(t); }
     if (t >= 73000 && !state.card) { state.card = true; $('card').hidden = false; }
     setText('caption', textAt(CAPS, t)); setText('note', textAt(NOTES, t));
   }
   // not unzipped yet: a far-future finite time (Infinity - Infinity = NaN would blank the flaps and the figure)
-  const p = poseAt(t, state.zipAt === Infinity ? 1e12 : state.zipAt);
+  const p = poseAt(t, state.zipAt === Infinity ? 1e12 : state.zipAt, state.rulerAt === Infinity ? 1e12 : state.rulerAt);
   apply(p); updateClip(); r3.renderer.render(r3.scene, r3.camera);
+  updateLabels(p, state.ar && !state.tracking);
   window.__ar01.last = p; window.__ar01.t = t;
 }
 function loop() { tick(); requestAnimationFrame(loop); }
@@ -435,27 +572,33 @@ function answer(a) {
 }
 function restart() {
   audio.stop(); $('card').hidden = true; $('card-q').hidden = false; $('card-done').hidden = true;
-  state.phase = 'idle'; state.zipAt = Infinity; state.card = false;
+  state.phase = 'idle'; state.zipAt = Infinity; state.rulerAt = Infinity; state.card = false; $('plus5btn').hidden = true;
   if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 9');
 }
 
 window.__ar01 = { ready: false, mode: MODE, state, poseAt, programs: () => renderer.info.programs.length, tris: () => renderer.info.render.triangles, calls: () => renderer.info.render.calls, info: null, last: null, t: 0,
-  start: () => onStart(), unzip: () => doZip(clockMs()), audio: () => audio && audio.durations(),
+  start: () => onStart(), unzip: () => doZip(clockMs()), plus5: () => showRuler(clockMs()),
+  beats: () => ({ letters: letters.map(h => ({ y: +h.position.y.toFixed(4), op: +h.userData.mat.opacity.toFixed(3), visible: h.visible, tiltDeg: +(h.rotation.x * 180 / Math.PI).toFixed(1) })),
+    labels: labelEls ? labelEls.map(e => ({ id: e.l.id, ...e.state })) : [], led: '#' + ledMats[ledMats.length - 1].emissive.getHexString(),
+    ruler: { visible: rulerGroup.visible, bar: +rulerBar.scale.y.toFixed(3), ghostVisible: ghostRoot.visible, ghostOp: +matGhost.opacity.toFixed(3), band: +matBand.opacity.toFixed(3) } }), audio: () => audio && audio.durations(),
   figureSize: () => { const sk = figure.getObjectByProperty("isSkinnedMesh", true); if (!sk) return null; sk.skeleton.update(); sk.computeBoundingBox(); const s = new THREE.Box3().setFromObject(sk, true).getSize(new THREE.Vector3()); return Math.max(s.x, s.y, s.z); } };
 if (MODE === 'exp') {
   $('start-btn').addEventListener('click', onStart);
   $('unzip').addEventListener('click', () => doZip(clockMs()));
+  $('plus5btn').addEventListener('click', () => showRuler(clockMs()));
+  buildLabels();
   $('ans-could').addEventListener('click', () => answer('I COULD'));
   $('ans-couldnt').addEventListener('click', () => answer("I COULDN'T"));
   $('restart').addEventListener('click', restart);
   $('exit').addEventListener('click', () => { audio.stop(); $('card').hidden = true; status('Back to the page. Orbit 02 is at 07:30.'); });
-} else { for (const id of ['start', 'unzip', 'card']) { const el = $(id); if (el) el.hidden = true; } }
+} else { for (const id of ['start', 'unzip', 'card', 'plus5btn']) { const el = $(id); if (el) el.hidden = true; } }
 
 Promise.all([loaded, audio ? audio.loaded : null]).then(([info]) => {
   // prewarm: compile, then draw one frame of every state that uses a different program variant
   // (compile() alone misses the clipping-plane variants)
   renderer.compile(scene, camera);
   for (const t of [T.riseSettle, T.armsSettle, zipBeats(T.zipA).driftB]) { apply(poseAt(t)); updateClip(); renderer.render(scene, camera); }
+  if (MODE === 'exp') for (const t of [5000, 62000]) { apply(poseAt(t, 42000, 50000)); updateClip(); renderer.render(scene, camera); }
   apply(poseAt(0, state.zipAt === Infinity ? 1e12 : state.zipAt));
   window.__ar01.info = { ...info, programsAfterPrewarm: renderer.info.programs.length, bones: Object.keys(bones).length, missingBones: [...missing] };
   window.__ar01.ready = true;

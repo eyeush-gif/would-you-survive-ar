@@ -40,6 +40,15 @@
   #card .k { letter-spacing: .16em; font-size: 12px; color: #8ecbef; }
   #card h2 { margin: 8px 0 18px; font: 700 22px/1.2 system-ui, sans-serif; color: #fff; }
   #card .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  /* hairline labels: ice-blue hairline + dot on the object, Space Mono caps on a dark backing (legible on any camera image) */
+  #labels { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  #hair { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #hair .hl { stroke: #8ecbef; stroke-width: 1; transition: opacity .3s; }
+  #hair .hd { fill: #8ecbef; transition: opacity .3s; }
+  .lab { position: absolute; left: 0; top: 0; max-width: 150px; white-space: normal; font-size: 10px; letter-spacing: .12em; color: #d9f1ff;
+    background: rgba(2, 10, 16, .78); padding: 4px 7px; border-radius: 4px; border-left: 2px solid #8ecbef; opacity: 0; transition: opacity .25s; }
+  .lab.big { font: 700 15px/1 system-ui, sans-serif; letter-spacing: .02em; color: #8ecbef; }
+  #plus5-wrap { bottom: calc(96px + env(safe-area-inset-bottom)); }
 </style>
 <script type="importmap">
 { "imports": {
@@ -57,9 +66,11 @@
   <p>Turn your sound on. Then point your phone at page 9 and hold it about 30 cm above the book.</p>
   <button id="start-btn" disabled>LOADING…</button>
 </div>
+<div id="labels"><svg id="hair"></svg></div>
 <div id="note-wrap" class="ui"><span id="note"></span></div>
 <div id="status-wrap" class="ui"><span id="status"></span></div>
 <div id="unzip-wrap" class="ui"><button id="unzip" hidden>TAP TO UNZIP</button></div>
+<div id="plus5-wrap" class="ui"><button id="plus5btn" hidden>+5 cm</button></div>
 <div id="cap-wrap" class="ui"><span id="caption"></span></div>
 <div id="card" class="ui" hidden><div class="box">
   <div id="card-q">

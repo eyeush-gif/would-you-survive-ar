@@ -81,10 +81,14 @@ export function poseAt(t, zipAt = T.zipA, rulerAt = 1e12) {
   const labels = [0, 1, 2, 3].map(i => { const a = 18500 + i * 1600, out = 1 - k(t, 39200, 40000);
     return { line: exp * easeOut(k(t, a, a + 600)) * out, text: exp * k(t, a + 400, a + 900) * out }; });
   // +5 cm ruler draws on (0.8 s), Earth ghost fades in after it
-  const ruler = { bar: exp * easeInOut(k(t, rulerAt, rulerAt + 800)), ghost: exp * easeInOut(k(t, rulerAt + 300, rulerAt + 1500)), label: exp * k(t, rulerAt + 800, rulerAt + 1300) };
+  // (the ruler and the Earth body stand in his way out at 1:00, so they fade 0:59.2-1:00.4)
+  const rOut = 1 - k(t, 59200, 60400);
+  const ruler = { bar: exp * easeInOut(k(t, rulerAt, rulerAt + 800)) * rOut, ghost: exp * easeInOut(k(t, rulerAt + 300, rulerAt + 1500)) * rOut, label: exp * k(t, rulerAt + 800, rulerAt + 1300) * rOut };
+  // 1:00 the astronaut drifts out of frame to the right ("to work"): slow start, 6 s, slight rise and turn; gone after 1:06
+  const exit = exp * easeInOut(k(t, 60000, 66000));
   // LED strip: blue -> white morning light at 1:00 (3 s)
   const led = exp * easeInOut(k(t, 60000, 63000));
-  return { t, glow, rise, riseTilt, arm, zip, flap, drift, breathe, idle, floatL, labels, ruler, led };
+  return { t, glow, rise, riseTilt, arm, zip, flap, drift, breathe, idle, floatL, labels, ruler, led, exit };
 }
 
 // ---------- renderer / scene ----------
@@ -427,8 +431,9 @@ function apply(p) {
   hemi.color.copy(HEMI_NIGHT).lerp(HEMI_MORNING, p.led); hemi.intensity = 0.55 + 0.2 * p.led;
   if (humanReady) {
     applyPose(p);
-    figureHome.position.set(0, p.drift.y + 0.004 * p.idle.a, p.drift.z);
-    figureHome.rotation.set(p.drift.pitch + deg(0.6) * p.idle.b, p.drift.yaw, p.drift.roll + deg(0.5) * p.idle.a);
+    figureHome.position.set(2.8 * p.exit, p.drift.y + 0.004 * p.idle.a + 0.25 * p.exit, p.drift.z + 0.06 * Math.sin(Math.PI * p.exit));
+    figureHome.rotation.set(p.drift.pitch + deg(0.6) * p.idle.b, p.drift.yaw - deg(25) * p.exit, p.drift.roll + deg(0.5) * p.idle.a - deg(8) * p.exit);
+    figureHome.visible = p.exit < 0.995;
   }
 }
 
@@ -528,6 +533,8 @@ function tick() {
     if (state.zipAt === Infinity) { $('unzip').hidden = t < 40000; if (t >= 50000) doZip(t); }   // TAP TO UNZIP, opens by itself at 0:50
     if (state.zipAt !== Infinity && state.rulerAt === Infinity) {             // +5 cm toggle after the drift; reveals itself 3 s later
       $('plus5btn').hidden = t < state.zipAt + 4500; if (t >= state.zipAt + 7500) showRuler(t); }
+    $('fieldnote').classList.toggle('on', t >= 52000 && t < 59800);
+    if (t >= 68000 && !state.place) { state.place = true; $('place-wrap').hidden = false; preloadRoom(); }
     if (t >= 73000 && !state.card) { state.card = true; $('card').hidden = false; }
     setText('caption', textAt(CAPS, t)); setText('note', textAt(NOTES, t));
   }
@@ -571,28 +578,45 @@ function answer(a) {
   try { localStorage.setItem('wys.ar1.couldyou', JSON.stringify({ answer: a, at: new Date().toISOString() })); } catch (e) {}
   $('card-q').hidden = true; $('card-done').hidden = false;
 }
+// ---------- PLACE IN ROOM / MAKE IT BIG: the empty pod at 1:1 (about 2 m) on a real wall ----------
+let roomLoad = null;
+function preloadRoom() { if (!roomLoad) roomLoad = import('https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js').catch(e => { state.roomError = String(e); }); return roomLoad; }
+async function placeInRoom() {
+  await preloadRoom();
+  const mv = $('room-mv'); $('room').hidden = false;
+  if (!mv.getAttribute('src')) mv.setAttribute('src', './assets/wys_ar01_room_v001.glb');
+  if (!mv.loaded) await new Promise(r => mv.addEventListener('load', r, { once: true }));
+  state.roomOpen = true;
+  if (mv.canActivateAR) { $('room-hint').textContent = 'Point at a wall. The pod is life size: about 2 m tall.'; mv.activateAR(); }
+  else $('room-hint').textContent = 'MAKE IT BIG · drag to turn the pod. AR room placement needs a phone with AR.';
+}
+function closeRoom() { $('room').hidden = true; state.roomOpen = false; }
+
 function restart() {
   audio.stop(); $('card').hidden = true; $('card-q').hidden = false; $('card-done').hidden = true;
-  state.phase = 'idle'; state.zipAt = Infinity; state.rulerAt = Infinity; state.card = false; $('plus5btn').hidden = true;
+  state.phase = 'idle'; state.zipAt = Infinity; state.rulerAt = Infinity; state.card = false; state.place = false; $('plus5btn').hidden = true; $('place-wrap').hidden = true; closeRoom();
   if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 9');
 }
 
 window.__ar01 = { ready: false, mode: MODE, state, poseAt, programs: () => renderer.info.programs.length, tris: () => renderer.info.render.triangles, calls: () => renderer.info.render.calls, info: null, last: null, t: 0,
-  start: () => onStart(), unzip: () => doZip(clockMs()), plus5: () => showRuler(clockMs()),
+  start: () => onStart(), unzip: () => doZip(clockMs()), plus5: () => showRuler(clockMs()), pod: () => pod, figureHome: () => figureHome, rulerGroup: () => rulerGroup, ghostRoot: () => ghostRoot,
   beats: () => ({ letters: letters.map(h => ({ y: +h.position.y.toFixed(4), op: +h.userData.mat.opacity.toFixed(3), visible: h.visible, tiltDeg: +(h.rotation.x * 180 / Math.PI).toFixed(1) })),
     labels: labelEls ? labelEls.map(e => ({ id: e.l.id, ...e.state })) : [], led: '#' + ledMats[ledMats.length - 1].emissive.getHexString(),
+    figure: { x: +figureHome.position.x.toFixed(3), visible: figureHome.visible }, fieldNote: document.getElementById('fieldnote').classList.contains('on'),
+    place: !document.getElementById('place-wrap').hidden, room: (() => { const mv = document.getElementById('room-mv'); return { open: !document.getElementById('room').hidden, loaded: !!(mv && mv.loaded), dims: mv && mv.loaded ? mv.getDimensions() : null, ar: !!(mv && mv.canActivateAR) }; })(),
     ruler: { visible: rulerGroup.visible, bar: +rulerBar.scale.y.toFixed(3), ghostVisible: ghostRoot.visible, ghostOp: +matGhost.opacity.toFixed(3), band: +matBand.opacity.toFixed(3) } }), audio: () => audio && audio.durations(),
   figureSize: () => { const sk = figure.getObjectByProperty("isSkinnedMesh", true); if (!sk) return null; sk.skeleton.update(); sk.computeBoundingBox(); const s = new THREE.Box3().setFromObject(sk, true).getSize(new THREE.Vector3()); return Math.max(s.x, s.y, s.z); } };
 if (MODE === 'exp') {
   $('start-btn').addEventListener('click', onStart);
   $('unzip').addEventListener('click', () => doZip(clockMs()));
   $('plus5btn').addEventListener('click', () => showRuler(clockMs()));
+  $('place').addEventListener('click', placeInRoom); $('place2').addEventListener('click', placeInRoom); $('room-close').addEventListener('click', closeRoom);
   buildLabels();
   $('ans-could').addEventListener('click', () => answer('I COULD'));
   $('ans-couldnt').addEventListener('click', () => answer("I COULDN'T"));
   $('restart').addEventListener('click', restart);
   $('exit').addEventListener('click', () => { audio.stop(); $('card').hidden = true; status('Back to the page. Orbit 02 is at 07:30.'); });
-} else { for (const id of ['start', 'unzip', 'card', 'plus5btn']) { const el = $(id); if (el) el.hidden = true; } }
+} else { for (const id of ['start', 'unzip', 'card', 'plus5btn', 'place-wrap', 'room']) { const el = $(id); if (el) el.hidden = true; } }
 
 Promise.all([loaded, audio ? audio.loaded : null]).then(([info]) => {
   // prewarm: compile, then draw one frame of every state that uses a different program variant

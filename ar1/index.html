@@ -49,6 +49,24 @@
     background: rgba(2, 10, 16, .78); padding: 4px 7px; border-radius: 4px; border-left: 2px solid #8ecbef; opacity: 0; transition: opacity .25s; }
   .lab.big { font: 700 15px/1 system-ui, sans-serif; letter-spacing: .02em; color: #8ecbef; }
   #plus5-wrap { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  /* FIELD NOTES card (0:52): the book's field-note typography: rule, Space Mono caps tag, heavy figure, mono body, source */
+  #fieldnote { position: fixed; z-index: 9; left: 12px; right: 12px; bottom: calc(104px + env(safe-area-inset-bottom)); max-width: 360px; margin: 0 auto;
+    padding: 12px 14px; border-radius: 10px; background: rgba(2, 10, 16, .84); border-top: 1px solid #8ecbef; opacity: 0; transform: translateY(8px);
+    transition: opacity .5s, transform .5s; pointer-events: none; }
+  #fieldnote.on { opacity: 1; transform: none; }
+  #fieldnote .tag { font-size: 10px; letter-spacing: .16em; color: #8ecbef; font-weight: 700; }
+  #fieldnote .fig { font: 900 34px/1 system-ui, sans-serif; color: #fff; margin: 4px 0 6px; }
+  #fieldnote p { margin: 0; font-size: 12px; line-height: 1.45; color: #d9f1ff; }
+  #fieldnote .src { margin-top: 4px; font-size: 9px; color: #8fb3c8; }
+  #fieldnote .sleep { margin-top: 10px; font-size: 10px; letter-spacing: .12em; color: #d9f1ff; }
+  #fieldnote .bar { position: relative; height: 6px; margin-top: 5px; border: 1px solid #8ecbef; border-radius: 3px; }
+  #fieldnote .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 70.6%; background: #8ecbef; }   /* 6 h of 8.5 h */
+  #place-wrap { bottom: calc(150px + env(safe-area-inset-bottom)); }
+  /* PLACE IN ROOM / MAKE IT BIG overlay */
+  #room { inset: 0; background: #000; pointer-events: auto; z-index: 20; }
+  #room model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
+  #room .bar2 { position: absolute; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 12px; }
+  #room-hint { font-size: 11px; color: #d9f1ff; background: rgba(2, 10, 16, .78); padding: 7px 10px; border-radius: 8px; text-align: left; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -71,6 +89,20 @@
 <div id="status-wrap" class="ui"><span id="status"></span></div>
 <div id="unzip-wrap" class="ui"><button id="unzip" hidden>TAP TO UNZIP</button></div>
 <div id="plus5-wrap" class="ui"><button id="plus5btn" hidden>+5 cm</button></div>
+<div id="fieldnote" aria-live="polite">
+  <div class="tag">FIELD NOTES · HEIGHT</div>
+  <div class="fig">+5 cm</div>
+  <p>Without gravity pressing down on it, the spine stretches. In one study, six astronauts grew about 5 cm in orbit. It was gone soon after they came home.</p>
+  <div class="src">Spine journal study via Smithsonian, 2016; Scientific American</div>
+  <div class="sleep">FIELD NOTES · SLEEP · SCHEDULED 8.5 h · SLEPT ABOUT 6 h</div>
+  <div class="bar"><i></i></div>
+</div>
+<div id="place-wrap" class="ui" hidden><button id="place">PLACE IN ROOM · MAKE IT BIG</button></div>
+<div id="room" class="ui" hidden>
+  <model-viewer id="room-mv" alt="The crew sleep pod at life size, about 2 metres tall" ar ar-modes="webxr scene-viewer quick-look" ar-placement="wall" ar-scale="fixed"
+    camera-controls touch-action="pan-y" shadow-intensity="0.7" exposure="0.85" camera-orbit="20deg 80deg auto"></model-viewer>
+  <div class="bar2"><span id="room-hint">Loading the pod…</span><button id="room-close" class="ghost">CLOSE</button></div>
+</div>
 <div id="cap-wrap" class="ui"><span id="caption"></span></div>
 <div id="card" class="ui" hidden><div class="box">
   <div id="card-q">
@@ -81,7 +113,7 @@
   <div id="card-done" hidden>
     <div class="k">MISSION LOG · saved on this phone</div>
     <h2>Back to the page. Orbit 02 is at 07:30.</h2>
-    <div class="row"><button id="restart">RESTART</button><button id="exit" class="ghost">EXIT</button></div>
+    <div class="row"><button id="restart">RESTART</button><button id="place2" class="ghost">PLACE IN ROOM</button><button id="exit" class="ghost">EXIT</button></div>
   </div>
 </div></div>
 <script type="module" src="./src/ar01_float.js"></script>

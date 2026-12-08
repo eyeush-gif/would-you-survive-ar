@@ -1,22 +1,141 @@
-<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AR3 · Your day, in five-minute blocks · Would You Survive?</title>
 <style>
-html,body{margin:0;height:100%;background:#000;color:#fff}
-body{display:flex;flex-direction:column;justify-content:center;padding:8vw;box-sizing:border-box;
- font-family:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
- background:radial-gradient(120vw 70vh at 50% 110%,#4d86ff55,#000 70%)}
-.tag{font-size:13px;letter-spacing:.14em;color:#4d86ff}
-h1{font-family:Archivo,"Arial Black",Impact,sans-serif;font-weight:900;font-size:22.0vw;line-height:.9;margin:.25em 0 .2em;color:#4d86ff;letter-spacing:-.02em}
-h2{font-size:18px;font-weight:700;margin:0 0 1.6em;text-transform:uppercase;letter-spacing:.06em}
-p{font-size:14px;line-height:1.6;max-width:34em;margin:0 0 1em;color:#ddd}
-a.btn{display:inline-block;margin-top:1em;padding:14px 20px;border:2px solid #4d86ff;color:#4d86ff;text-decoration:none;font-weight:700;letter-spacing:.1em;font-size:14px}
-footer{position:fixed;bottom:16px;left:8vw;font-size:11px;color:#888;letter-spacing:.1em}
-</style></head><body>
-<div class="tag">AR3 · PAGE 17 · ORBIT 03 · 09:00 GMT</div>
-<h1>COPY</h1>
-<h2>Your day, in five-minute blocks</h2>
-<p>This orbit is still being built.</p><p>When it is ready, this same code on page 17 opens it.</p><p>Back to the book for now.</p>
-<footer>WOULD YOU SURVIVE A DAY IN SPACE?</footer>
-</body></html>
+  /* signal blue #2F5BFF is the book colour (buttons, glow); small text uses the lighter --c so it stays legible on near-black */
+  :root { --sb: #2f5bff; --c: #8aa6ff; --ink: #e3eaff; --bg: rgba(2, 6, 22, .82); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink);
+    font: 14px/1.4 "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #ar { position: fixed; inset: 0; }
+  #ar video { object-fit: cover; }
+  .ui { position: fixed; left: 0; right: 0; z-index: 10; text-align: center; pointer-events: none; }
+  [hidden] { display: none !important; }
+  #start { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 40%, #0c1d5c 0%, #000 70%); pointer-events: auto; padding: 24px; }
+  #start .k { letter-spacing: .18em; font-size: 12px; color: var(--c); }
+  #start h1 { margin: 0; font: 700 34px/1.05 system-ui, sans-serif; letter-spacing: .02em; color: #fff; }
+  #start p { margin: 0; max-width: 320px; color: #c9d6ff; }
+  button { font: 700 14px/1 inherit; letter-spacing: .14em; color: #fff; background: var(--sb); border: 0; border-radius: 999px;
+    padding: 16px 26px; pointer-events: auto; cursor: pointer; }
+  button:disabled { background: #18265a; color: var(--c); }
+  button.ghost { background: transparent; color: var(--c); border: 1px solid var(--c); }
+  #caption, #note, #status, #tip, #reader { display: inline-block; max-width: min(92vw, 560px); padding: 8px 12px; border-radius: 8px;
+    background: var(--bg); opacity: 0; transition: opacity .35s; }
+  #caption.on, #note.on, #status.on, #tip.on, #reader.on { opacity: 1; }
+  #cap-wrap { bottom: calc(18px + env(safe-area-inset-bottom)); }
+  #caption::before { content: "CAPCOM  "; color: var(--c); font-size: 11px; letter-spacing: .14em; }
+  #reader-wrap { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  #reader { color: #fff; font-weight: 700; }
+  #reader::before { content: "YOU  "; color: var(--c); font-size: 11px; letter-spacing: .14em; font-weight: 400; }
+  #note-wrap { top: calc(14px + env(safe-area-inset-top)); }
+  #note { font-style: italic; color: #fff; }
+  #note.mono { font-style: normal; letter-spacing: .14em; font-size: 12px; color: var(--c); }
+  #status-wrap { top: 42%; }
+  #tip-wrap { top: calc(64px + env(safe-area-inset-top)); }
+  #tip { font-size: 12px; border-left: 2px solid var(--c); text-align: left; }
+  /* day clock: top-right, follows the hand on the ring */
+  #clock { position: fixed; z-index: 9; right: calc(14px + env(safe-area-inset-right)); top: calc(56px + env(safe-area-inset-top)); text-align: right;
+    font: 900 34px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 18px rgba(0,0,0,.8); opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #clock small { display: block; font: 700 10px/1.2 "Space Mono", monospace; letter-spacing: .16em; color: var(--c); }
+  #clock.on { opacity: 1; }
+  #copy-wrap { bottom: calc(126px + env(safe-area-inset-bottom)); }
+  #copy { font-size: 22px; padding: 20px 44px; box-shadow: 0 0 0 6px rgba(47, 91, 255, .35); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 16px rgba(47, 91, 255, 0); } }
+  /* ring block labels */
+  #labels { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  #hair { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .blk { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 9px; letter-spacing: .1em; color: var(--ink);
+    background: var(--bg); padding: 3px 5px; border-radius: 3px; border-left: 2px solid #34406a; opacity: 0; transition: opacity .25s; }
+  .blk.done { border-left-color: var(--c); }
+  .blk.now { color: #fff; font-weight: 700; border-left-color: #fff; font-size: 10px; }
+  .blk .m { color: var(--c); }
+  /* body icon: flat outline beside the ring (chosen 2026-12-08) */
+  #body { position: fixed; z-index: 8; left: calc(10px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); width: 118px; padding: 8px 6px 6px; border-radius: 10px;
+    background: var(--bg); opacity: 0; transform: translateX(-10px); transition: opacity .5s, transform .5s; pointer-events: none; text-align: center; }
+  #body.on { opacity: 1; transform: none; }
+  #body .k { font-size: 9px; letter-spacing: .14em; color: var(--c); margin-bottom: 2px; }
+  #body svg { width: 106px; height: 150px; overflow: visible; }
+  #body .out { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  #body .pt { fill: #0a1440; stroke: #4a5a8a; stroke-width: 1.5; transition: fill .3s, stroke .3s; }
+  #body .pt.on { fill: #fff; stroke: var(--sb); stroke-width: 3; }
+  #body text { font: 700 8px "Space Mono", monospace; letter-spacing: .08em; fill: #6c7aa8; transition: fill .3s; }
+  #body text.on { fill: #fff; }
+  #fieldnote { position: fixed; z-index: 9; left: 12px; right: 12px; bottom: calc(104px + env(safe-area-inset-bottom)); max-width: 360px; margin: 0 auto;
+    padding: 12px 14px; border-radius: 10px; background: rgba(2, 6, 22, .9); border-top: 1px solid var(--c); opacity: 0; transform: translateY(8px);
+    transition: opacity .5s, transform .5s; pointer-events: none; }
+  #fieldnote.on { opacity: 1; transform: none; }
+  #fieldnote .tag { font-size: 10px; letter-spacing: .16em; color: var(--c); font-weight: 700; }
+  #fieldnote .fig { font: 900 30px/1 system-ui, sans-serif; color: #fff; margin: 4px 0 6px; }
+  #fieldnote p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink); }
+  #place-wrap { bottom: calc(240px + env(safe-area-inset-bottom)); }   /* above the field-note card */
+  #card { left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
+  #card .box { pointer-events: auto; max-width: 360px; margin: 0 12px; padding: 18px 20px; border-radius: 14px; background: rgba(2, 8, 30, .93); border: 1px solid var(--c); text-align: left; }
+  #card .k { letter-spacing: .16em; font-size: 12px; color: var(--c); }
+  #card h2 { margin: 6px 0 14px; font: 700 20px/1.2 system-ui, sans-serif; color: #fff; }
+  #card .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  #room { inset: 0; background: #000; pointer-events: auto; z-index: 20; }
+  #room model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
+  #room .bar2 { position: absolute; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 12px; }
+  #room-hint { font-size: 11px; color: var(--ink); background: var(--bg); padding: 7px 10px; border-radius: 8px; text-align: left; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+} }
+</script>
+</head>
+<body>
+<div id="ar"></div>
+<div id="start" class="ui">
+  <div class="k">WOULD YOU SURVIVE? · AR 3 · COPY · 09:00 GMT</div>
+  <h1>Your day, in five-minute blocks</h1>
+  <p>Turn your sound on. Then point your phone at page 17 and hold it about 30 cm above the book.</p>
+  <button id="start-btn" disabled>LOADING…</button>
+</div>
+<div id="labels"><svg id="hair"></svg></div>
+<div id="note-wrap" class="ui"><span id="note"></span></div>
+<div id="tip-wrap" class="ui"><span id="tip"></span></div>
+<div id="clock"><small>STATION TIME · GMT</small><span id="hhmm">09:00</span></div>
+<div id="status-wrap" class="ui"><span id="status"></span></div>
+<div id="copy-wrap" class="ui"><button id="copy" hidden>COPY</button></div>
+<div id="reader-wrap" class="ui"><span id="reader"></span></div>
+<div id="body" aria-hidden="true">
+  <div class="k">AND YOU</div>
+  <svg viewBox="0 0 106 150">
+    <circle class="out" cx="53" cy="18" r="12"/>
+    <path class="out" d="M53 30 L53 34 M33 38 Q53 32 73 38 L80 78 M33 38 L26 78 M40 40 L40 92 L44 140 M66 40 L66 92 L62 140 M40 92 L66 92 M53 92 L53 136"/>
+    <circle class="pt" id="pt-eyes" cx="58" cy="15" r="4"/><text id="tx-eyes" x="72" y="12">EYES</text>
+    <circle class="pt" id="pt-saliva" cx="53" cy="25" r="3.5"/><text id="tx-saliva" x="68" y="30">SALIVA</text>
+    <circle class="pt" id="pt-blood" cx="29" cy="62" r="4"/><text id="tx-blood" x="-2" y="56">BLOOD</text>
+    <circle class="pt" id="pt-meals" cx="53" cy="66" r="4"/><text id="tx-meals" x="62" y="70">MEALS</text>
+  </svg>
+</div>
+<div id="fieldnote" aria-live="polite"><div class="tag" id="fn-tag"></div><div class="fig" id="fn-fig"></div><p id="fn-body"></p></div>
+<div id="place-wrap" class="ui" hidden><button id="place">PLACE IN ROOM · MAKE IT BIG</button></div>
+<div id="room" class="ui" hidden>
+  <model-viewer id="room-mv" alt="The International Space Station, about 1.5 m long" ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed"
+    camera-controls touch-action="pan-y" shadow-intensity="0.6" exposure="1.1" camera-orbit="25deg 60deg auto" environment-image="neutral"></model-viewer>
+  <div class="bar2"><span id="room-hint">Loading the station…</span><button id="room-close" class="ghost">CLOSE</button></div>
+</div>
+<div id="cap-wrap" class="ui"><span id="caption"></span></div>
+<div id="card" class="ui" hidden><div class="box">
+  <div id="card-4">
+    <div class="k">COULD YOU? 4</div>
+    <h2>Could you be a lab rat for six months?</h2>
+    <div class="row"><button data-q="4" data-a="I COULD">I COULD</button><button data-q="4" data-a="I COULDN'T" class="ghost">I COULDN'T</button></div>
+  </div>
+  <div id="card-done" hidden>
+    <div class="k">MISSION LOG · saved on this phone</div>
+    <h2>Back to the page. Orbit 04 is at 10:30.</h2>
+    <div class="row"><button id="restart">RESTART</button><button id="place2" class="ghost">PLACE IN ROOM</button><button id="exit" class="ghost">EXIT</button></div>
+  </div>
+</div></div>
+<script type="module" src="./src/ar03_copy.js"></script>
+</body>
+</html>

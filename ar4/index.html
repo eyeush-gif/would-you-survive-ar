@@ -1,22 +1,107 @@
-<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AR4 · The bolt that leaves · Would You Survive?</title>
 <style>
-html,body{margin:0;height:100%;background:#000;color:#fff}
-body{display:flex;flex-direction:column;justify-content:center;padding:8vw;box-sizing:border-box;
- font-family:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
- background:radial-gradient(120vw 70vh at 50% 110%,#c9ced655,#000 70%)}
-.tag{font-size:13px;letter-spacing:.14em;color:#c9ced6}
-h1{font-family:Archivo,"Arial Black",Impact,sans-serif;font-weight:900;font-size:22.0vw;line-height:.9;margin:.25em 0 .2em;color:#c9ced6;letter-spacing:-.02em}
-h2{font-size:18px;font-weight:700;margin:0 0 1.6em;text-transform:uppercase;letter-spacing:.06em}
-p{font-size:14px;line-height:1.6;max-width:34em;margin:0 0 1em;color:#ddd}
-a.btn{display:inline-block;margin-top:1em;padding:14px 20px;border:2px solid #c9ced6;color:#c9ced6;text-decoration:none;font-weight:700;letter-spacing:.1em;font-size:14px}
-footer{position:fixed;bottom:16px;left:8vw;font-size:11px;color:#888;letter-spacing:.1em}
-</style></head><body>
-<div class="tag">AR4 · PAGE 21 · ORBIT 04 · 10:30 GMT</div>
-<h1>FIX</h1>
-<h2>The bolt that leaves</h2>
-<p>This orbit is still being built.</p><p>When it is ready, this same code on page 21 opens it.</p><p>Back to the book for now.</p>
-<footer>WOULD YOU SURVIVE A DAY IN SPACE?</footer>
-</body></html>
+  /* FIX = silver on black: the book's silver ink #c9ccd1 for buttons and small text (about 12:1 on the near-black boxes) */
+  :root { --c: #c9ccd1; --ink: #eceef2; --bg: rgba(6, 6, 9, .84); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink);
+    font: 14px/1.4 "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #ar { position: fixed; inset: 0; }
+  #ar video { object-fit: cover; }
+  .ui { position: fixed; left: 0; right: 0; z-index: 10; text-align: center; pointer-events: none; }
+  [hidden] { display: none !important; }
+  #start { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 40%, #23252b 0%, #000 70%); pointer-events: auto; padding: 24px; }
+  #start .k { letter-spacing: .18em; font-size: 12px; color: var(--c); }
+  #start h1 { margin: 0; font: 700 34px/1.05 system-ui, sans-serif; letter-spacing: .02em; color: #fff; }
+  #start p { margin: 0; max-width: 320px; color: #d8dbe0; }
+  button { font: 700 14px/1 inherit; letter-spacing: .14em; color: #000; background: var(--c); border: 0; border-radius: 999px;
+    padding: 16px 26px; pointer-events: auto; cursor: pointer; }
+  button:disabled { background: #2a2c31; color: var(--c); }
+  button.ghost { background: rgba(0, 0, 0, .6); color: var(--c); border: 1px solid var(--c); }
+  #caption, #note, #status { display: inline-block; max-width: min(92vw, 560px); padding: 8px 12px; border-radius: 8px;
+    background: var(--bg); opacity: 0; transition: opacity .35s; }
+  #caption.on, #note.on, #status.on { opacity: 1; }
+  #cap-wrap { bottom: calc(18px + env(safe-area-inset-bottom)); }
+  #caption::before { content: "CAPCOM  "; color: var(--c); font-size: 11px; letter-spacing: .14em; }
+  #note-wrap { top: calc(14px + env(safe-area-inset-top)); }
+  #note { font-style: italic; color: #fff; }
+  #note.mono { font-style: normal; letter-spacing: .14em; font-size: 12px; color: var(--c); }
+  #status-wrap { top: 42%; }
+  /* silver labels with hairlines to the part */
+  #labels { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  #hair { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #hair line { stroke: var(--c); stroke-width: 1; }
+  #hair circle { fill: var(--c); }
+  .lab { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 10px; letter-spacing: .12em; color: var(--ink);
+    background: var(--bg); padding: 4px 7px; border-radius: 3px; border-left: 2px solid var(--c); opacity: 0; }
+  /* TURN THE BOLT */
+  #turn-wrap { top: calc(64px + env(safe-area-inset-top)); }
+  #turn { display: inline-block; padding: 10px 16px; border-radius: 10px; background: var(--bg); border: 1px solid var(--c); opacity: 0; transition: opacity .35s; }
+  #turn.on { opacity: 1; }
+  #turn b { display: block; font: 700 18px/1.1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; }
+  #turn span { font-size: 11px; color: var(--c); letter-spacing: .1em; }
+  #choice-wrap { bottom: calc(96px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 12px; }
+  #choice-wrap button { font-size: 18px; padding: 18px 30px; }
+  #fieldnote { position: fixed; z-index: 9; left: 12px; right: 12px; bottom: calc(104px + env(safe-area-inset-bottom)); max-width: 360px; margin: 0 auto;
+    padding: 12px 14px; border-radius: 10px; background: rgba(6, 6, 9, .92); border-top: 1px solid var(--c); opacity: 0; transform: translateY(8px);
+    transition: opacity .5s, transform .5s; pointer-events: none; }
+  #fieldnote.on { opacity: 1; transform: none; }
+  #fieldnote .tag { font-size: 10px; letter-spacing: .16em; color: var(--c); font-weight: 700; }
+  #fieldnote .fig { font: 900 30px/1 system-ui, sans-serif; color: #fff; margin: 4px 0 6px; }
+  #fieldnote p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink); }
+  #place-wrap { top: calc(112px + env(safe-area-inset-top)); }
+  #place { font-size: 12px; padding: 12px 18px; }
+  #card { left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
+  #card .box { pointer-events: auto; max-width: 360px; margin: 0 12px; padding: 18px 20px; border-radius: 14px; background: rgba(8, 8, 11, .94); border: 1px solid var(--c); text-align: left; }
+  #card .k { letter-spacing: .16em; font-size: 11px; color: var(--c); font-weight: 700; }
+  #card p { margin: 6px 0 10px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+  #card h2 { margin: 4px 0 14px; font: 700 18px/1.2 system-ui, sans-serif; color: #fff; }
+  #card .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  #room { inset: 0; background: #000; pointer-events: auto; z-index: 20; }
+  #room model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
+  #room .bar2 { position: absolute; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 12px; }
+  #room-hint { font-size: 11px; color: var(--ink); background: var(--bg); padding: 7px 10px; border-radius: 8px; text-align: left; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+} }
+</script>
+</head>
+<body>
+<div id="ar"></div>
+<div id="start" class="ui">
+  <div class="k">WOULD YOU SURVIVE? · AR 4 · FIX · 10:30 GMT</div>
+  <h1>The bolt that leaves</h1>
+  <p>Turn your sound on. Then point your phone at page 21 and hold it about 30 cm above the book.</p>
+  <button id="start-btn" disabled>LOADING…</button>
+</div>
+<div id="labels"><svg id="hair"></svg></div>
+<div id="note-wrap" class="ui"><span id="note"></span></div>
+<div id="turn-wrap" class="ui"><div id="turn"><b>TURN THE BOLT</b><span id="turn-sub">DRAG IN A CIRCLE ROUND THE BOLT · 0 / 3</span></div></div>
+<div id="place-wrap" class="ui" hidden><button id="place" class="ghost">PLACE IN ROOM · MAKE IT BIG</button></div>
+<div id="status-wrap" class="ui"><span id="status"></span></div>
+<div id="choice-wrap" class="ui" hidden><button id="clip">CLIP IT</button><button id="letgo" class="ghost">LET GO</button></div>
+<div id="fieldnote" aria-live="polite"><div class="tag" id="fn-tag"></div><div class="fig" id="fn-fig"></div><p id="fn-body"></p></div>
+<div id="room" class="ui" hidden>
+  <model-viewer id="room-mv" alt="A white spacesuit at 1:1, about 1.9 m tall, with the Earth behind it" ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed"
+    camera-controls touch-action="pan-y" shadow-intensity="0.6" exposure="1.1" camera-orbit="20deg 75deg auto" environment-image="neutral"></model-viewer>
+  <div class="bar2"><span id="room-hint">Loading the spacesuit…</span><button id="room-close" class="ghost">CLOSE</button></div>
+</div>
+<div id="cap-wrap" class="ui"><span id="caption"></span></div>
+<div id="card" class="ui" hidden><div class="box">
+  <div class="k">FIELD NOTES · REPAIRS</div>
+  <p>Repair it? Replace it? Carry a spare? The answer is usually: all three, and log it.</p>
+  <h2>Back to the page. Orbit 05 is at 12:00.</h2>
+  <div class="row"><button id="restart">RESTART</button><button id="place2" class="ghost">PLACE IN ROOM</button><button id="exit" class="ghost">EXIT</button></div>
+</div></div>
+<script type="module" src="./src/ar04_fix.js"></script>
+</body>
+</html>

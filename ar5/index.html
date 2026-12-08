@@ -1,22 +1,119 @@
-<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AR5 · Hunt the crumbs · Would You Survive?</title>
 <style>
-html,body{margin:0;height:100%;background:#000;color:#fff}
-body{display:flex;flex-direction:column;justify-content:center;padding:8vw;box-sizing:border-box;
- font-family:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
- background:radial-gradient(120vw 70vh at 50% 110%,#ffb43c55,#000 70%)}
-.tag{font-size:13px;letter-spacing:.14em;color:#ffb43c}
-h1{font-family:Archivo,"Arial Black",Impact,sans-serif;font-weight:900;font-size:20.0vw;line-height:.9;margin:.25em 0 .2em;color:#ffb43c;letter-spacing:-.02em}
-h2{font-size:18px;font-weight:700;margin:0 0 1.6em;text-transform:uppercase;letter-spacing:.06em}
-p{font-size:14px;line-height:1.6;max-width:34em;margin:0 0 1em;color:#ddd}
-a.btn{display:inline-block;margin-top:1em;padding:14px 20px;border:2px solid #ffb43c;color:#ffb43c;text-decoration:none;font-weight:700;letter-spacing:.1em;font-size:14px}
-footer{position:fixed;bottom:16px;left:8vw;font-size:11px;color:#888;letter-spacing:.1em}
-</style></head><body>
-<div class="tag">AR5 · PAGE 29 · ORBIT 06 · 13:30 GMT</div>
-<h1>CRUMB</h1>
-<h2>Hunt the crumbs</h2>
-<p>This orbit is still being built.</p><p>When it is ready, this same code on page 29 opens it.</p><p>Back to the book for now.</p>
-<footer>WOULD YOU SURVIVE A DAY IN SPACE?</footer>
-</body></html>
+  /* CRUMB = amber on black: the book's chapter amber #FFB020 for buttons and small text (about 11:1 on the near-black boxes);
+     the CASE FILE card is black type on solid amber (about 11:1). */
+  :root { --c: #ffb020; --ink: #f3ede2; --bg: rgba(8, 6, 3, .84); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink);
+    font: 14px/1.4 "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #ar { position: fixed; inset: 0; }
+  #ar video { object-fit: cover; }
+  .ui { position: fixed; left: 0; right: 0; z-index: 10; text-align: center; pointer-events: none; }
+  [hidden] { display: none !important; }
+  #start { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 40%, #3a2a0c 0%, #000 70%); pointer-events: auto; padding: 24px; }
+  #start .k { letter-spacing: .18em; font-size: 12px; color: var(--c); }
+  #start h1 { margin: 0; font: 700 34px/1.05 system-ui, sans-serif; letter-spacing: .02em; color: #fff; }
+  #start p { margin: 0; max-width: 320px; color: #e8e1d4; }
+  button { font: 700 14px/1 inherit; letter-spacing: .14em; color: #000; background: var(--c); border: 0; border-radius: 999px;
+    padding: 16px 26px; pointer-events: auto; cursor: pointer; }
+  button:disabled { background: #2e2615; color: var(--c); }
+  button.ghost { background: rgba(0, 0, 0, .6); color: var(--c); border: 1px solid var(--c); }
+  #caption, #note, #status { display: inline-block; max-width: min(92vw, 560px); padding: 8px 12px; border-radius: 8px;
+    background: var(--bg); opacity: 0; transition: opacity .35s; }
+  #caption.on, #note.on, #status.on { opacity: 1; }
+  #cap-wrap { bottom: calc(18px + env(safe-area-inset-bottom)); }
+  #caption::before { content: "CAPCOM  "; color: var(--c); font-size: 11px; letter-spacing: .14em; }
+  #note-wrap { top: calc(14px + env(safe-area-inset-top)); }
+  #note { font-style: italic; color: #fff; }
+  #note.mono { font-style: normal; letter-spacing: .14em; font-size: 12px; color: var(--c); }
+  #status-wrap { top: 42%; }
+  /* amber labels with hairlines to the part */
+  #labels { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  #hair { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #hair line { stroke: var(--c); stroke-width: 1; }
+  #hair circle { fill: var(--c); }
+  .lab { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 10px; letter-spacing: .12em; color: var(--ink);
+    background: var(--bg); padding: 4px 7px; border-radius: 3px; border-left: 2px solid var(--c); opacity: 0; }
+  /* CATCH THE CRUMBS: timer + live count, then the tally */
+  #game-wrap { top: calc(52px + env(safe-area-inset-top)); }
+  #game { display: inline-block; padding: 10px 16px; border-radius: 10px; background: var(--bg); border: 1px solid var(--c); opacity: 0; transition: opacity .35s; }
+  #game.on { opacity: 1; }
+  #game b { display: block; font: 700 18px/1.1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; }
+  #game .timer { font: 700 26px/1.1 ui-monospace, Consolas, monospace; color: var(--c); margin: 2px 0; }
+  #game span { font-size: 11px; color: var(--c); letter-spacing: .1em; }
+  #fieldnote { position: fixed; z-index: 9; left: 12px; right: 12px; bottom: calc(104px + env(safe-area-inset-bottom)); max-width: 360px; margin: 0 auto;
+    padding: 12px 14px; border-radius: 10px; background: rgba(8, 6, 3, .92); border-top: 1px solid var(--c); opacity: 0; transform: translateY(8px);
+    transition: opacity .5s, transform .5s; pointer-events: none; }
+  #fieldnote.on { opacity: 1; transform: none; }
+  #fieldnote .tag { font-size: 10px; letter-spacing: .16em; color: var(--c); font-weight: 700; }
+  #fieldnote .fig { font: 900 30px/1 system-ui, sans-serif; color: #fff; margin: 4px 0 6px; }
+  #fieldnote p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink); }
+  /* CASE FILE · GEMINI 3: a typed file card sliding up out of the page, Space Mono on solid amber */
+  #casefile { position: fixed; z-index: 9; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); max-width: 380px; margin: 0 auto;
+    padding: 14px 16px 12px; border-radius: 4px; background: var(--c); color: #000; box-shadow: 0 8px 30px rgba(0, 0, 0, .6);
+    opacity: 0; transform: translateY(60px); transition: opacity .6s, transform .9s cubic-bezier(.2, .8, .2, 1); pointer-events: none; text-align: left; }
+  #casefile.on { opacity: 1; transform: none; }
+  #casefile .h { font-weight: 700; letter-spacing: .12em; font-size: 12px; border-bottom: 1px solid #000; padding-bottom: 6px; margin-bottom: 8px; }
+  #casefile p { margin: 0 0 5px; font-size: 12px; line-height: 1.42; }
+  #casefile b { letter-spacing: .08em; }
+  #q-wrap { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  #q { display: inline-block; max-width: 360px; margin: 0 12px; padding: 16px 18px; border-radius: 14px; background: rgba(8, 6, 3, .94); border: 1px solid var(--c); pointer-events: auto; }
+  #q .k { letter-spacing: .16em; font-size: 11px; color: var(--c); font-weight: 700; }
+  #q h2 { margin: 6px 0 14px; font: 700 18px/1.25 system-ui, sans-serif; color: #fff; }
+  #q .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #card { left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
+  #card .box { pointer-events: auto; max-width: 360px; margin: 0 12px; padding: 18px 20px; border-radius: 14px; background: rgba(10, 8, 4, .94); border: 1px solid var(--c); text-align: left; }
+  #card .k { letter-spacing: .16em; font-size: 11px; color: var(--c); font-weight: 700; }
+  #card p { margin: 6px 0 10px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+  #card h2 { margin: 4px 0 14px; font: 700 18px/1.2 system-ui, sans-serif; color: #fff; }
+  #card .row { display: flex; gap: 10px; flex-wrap: wrap; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+} }
+</script>
+</head>
+<body>
+<div id="ar"></div>
+<div id="start" class="ui">
+  <div class="k">WOULD YOU SURVIVE? · AR 5 · CRUMB · 13:30 GMT</div>
+  <h1>Hunt the crumbs</h1>
+  <p>Turn your sound on. Then point your phone at page 29 and hold it about 30 cm above the book.</p>
+  <button id="start-btn" disabled>LOADING…</button>
+</div>
+<div id="labels"><svg id="hair"></svg></div>
+<div id="note-wrap" class="ui"><span id="note"></span></div>
+<div id="game-wrap" class="ui"><div id="game"><b id="game-h">CATCH THE CRUMBS</b><div class="timer" id="game-t">0:25</div><span id="game-sub">TAP THE CRUMBS · CAUGHT 0</span></div></div>
+<div id="status-wrap" class="ui"><span id="status"></span></div>
+<div id="fieldnote" aria-live="polite"><div class="tag" id="fn-tag"></div><div class="fig" id="fn-fig"></div><p id="fn-body"></p></div>
+<div id="casefile" aria-live="polite">
+  <div class="h">CASE FILE · GEMINI 3 · 23 MARCH 1965</div>
+  <p><b>SUSPECT:</b> John Young, pilot.</p>
+  <p><b>ITEM:</b> one corned beef sandwich.</p>
+  <p><b>DETAILS:</b> Produced two hours into the flight. Commander Gus Grissom took a bite. Crumbs floated. Sandwich returned to pocket.</p>
+  <p><b>OUTCOME:</b> Discussed by a congressional committee.</p>
+</div>
+<div id="q-wrap" class="ui" hidden><div id="q">
+  <div class="k">COULD YOU? 6</div>
+  <h2>Could you never eat bread again?</h2>
+  <div class="row"><button id="q-yes">I COULD</button><button id="q-no" class="ghost">I COULDN'T</button></div>
+</div></div>
+<div id="cap-wrap" class="ui"><span id="caption"></span></div>
+<div id="card" class="ui" hidden><div class="box">
+  <div class="k" id="card-k">CAUGHT 0 · IN THE VENT 0 · IN THE SWITCHES 0</div>
+  <p id="card-p">Every crumb you missed is still up there somewhere.</p>
+  <h2>Back to the page. Orbit 07 is at 15:00.</h2>
+  <div class="row"><button id="restart">RESTART · BEAT YOUR SCORE</button><button id="exit" class="ghost">EXIT</button></div>
+</div></div>
+<script type="module" src="./src/ar05_crumb.js"></script>
+</body>
+</html>

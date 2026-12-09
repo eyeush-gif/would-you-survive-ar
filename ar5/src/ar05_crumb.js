@@ -1,5 +1,5 @@
 // AR5 CRUMB · "Hunt the crumbs" (85 s) · built on the AR4 engine (pure timeline, script clock, page clip, HTML hairline labels,
-// MindAR on page 29). Script: 03_SCRIPTS/AR05_CRUMB_Hunt_The_Crumbs.md. No PLACE IN ROOM (not in the AR5 script).
+// MindAR on page 35). Script: 03_SCRIPTS/AR05_CRUMB_Hunt_The_Crumbs.md. No PLACE IN ROOM (not in the AR5 script).
 // Scene units: metres. The printed page p.29 lies flat on y = 0 (300 x 240 mm), top of the page toward -Z, reader at +Z.
 // Approved models (2026-12-08): hardware v001 (Forma) + food v001 (Blender), both REAL size in one page-29 frame (glTF: page plane
 // y = 0, reader +Z), shown here at x0.5 in `stage`; CRUMB letters v001 (amber, 15 mm cap, real size on the page).
@@ -398,7 +398,7 @@ function loop() { tick(); requestAnimationFrame(loop); }
 
 async function startAR() {
   const { MindARThree } = await import('mindar-image-three');
-  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar05/wys_ar05_target_p29_v001.mind',
+  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar05/wys_ar05_target_p35_redesign_v001.mind',
     uiLoading: 'no', uiScanning: 'no', uiError: 'no', filterMinCF: 0.0001, filterBeta: 0.001 });
   const R = mindar.renderer;
   R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.localClippingEnabled = true;
@@ -407,8 +407,8 @@ async function startAR() {
   worldRoot.rotation.set(Math.PI / 2, 0, 0); worldRoot.scale.setScalar(1 / PAGE_W); page.visible = false;
   anchor.group.add(worldRoot);
   anchor.onTargetFound = () => { state.tracking = true; status(''); if (state.phase !== 'running') beginTimeline(); };
-  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 29'); };
-  status('Point the camera at page 29');
+  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 35'); };
+  status('Point the camera at page 35');
   await mindar.start();
   renderer.domElement.style.display = 'none';
   mindar.scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -425,7 +425,7 @@ async function onStart() {
 function restart() {
   if (audio) audio.stop();
   $('card').hidden = true; $('q-wrap').hidden = true; state.phase = 'idle';
-  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 29');
+  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 35');
 }
 
 window.__ar05 = { ready: false, fake: FAKE, state, stateAt, fakeT: 0, last: null, t: 0, programs: () => renderer.info.programs.length,

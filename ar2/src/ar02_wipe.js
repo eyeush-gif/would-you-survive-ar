@@ -377,7 +377,6 @@ function tick() {
     $('follow').classList.toggle('on', f !== Infinity && t >= f && t < f + 8000);
     $('fieldnote').classList.toggle('on', !!(lastS && lastS.fieldnote));
     if (!state.card && t >= 82000) { state.card = 2; $('card').hidden = false; $('card-2').hidden = false; }
-    if (state.card === 3 && $('card-3').hidden && t >= 94000) $('card-3').hidden = false;
     if (t >= 98000 && !state.place) { state.place = true; preloadRoom(); }
     const c = textAt(CAPS, t); setText('caption', c ? c.text : '');
     const n = textAt(NOTES, t); setText('note', n ? n.text : ''); $('note').classList.toggle('mono', !!(n && n.mono));
@@ -421,8 +420,8 @@ async function onStart() {
 function answer(q, a) {
   state.answers[q] = a; if (audio) audio.ui();
   try { localStorage.setItem('wys.ar2.couldyou' + q, JSON.stringify({ answer: a, at: new Date().toISOString() })); } catch (e) {}
-  if (q === 2) { $('card-2').hidden = true; state.card = 3; if (clockMs() >= 94000) $('card-3').hidden = false; }
-  else { $('card-3').hidden = true; $('card-done').hidden = false; $('place-wrap').hidden = true; state.card = 4; }
+  // the book has one COULD YOU? per chapter, so #2 goes straight to the mission log (the old #3 shower card was dropped)
+  $('card-2').hidden = true; $('card-done').hidden = false; $('place-wrap').hidden = true; state.card = 4;
 }
 // PLACE IN ROOM / MAKE IT BIG: the toilet at 1:1 on the floor
 let roomLoad = null;
@@ -439,7 +438,7 @@ async function placeInRoom() {
 function closeRoom() { $('room').hidden = true; state.roomOpen = false; }
 function restart() {
   if (audio) audio.stop();
-  $('card').hidden = true; for (const id of ['card-2', 'card-3', 'card-done']) $(id).hidden = id !== 'card-2';
+  $('card').hidden = true; for (const id of ['card-2', 'card-done']) $(id).hidden = id !== 'card-2';
   state.phase = 'idle'; state.flushAt = Infinity; state.card = 0; state.place = false; $('flush').hidden = true; closeRoom();
   if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 17');
 }

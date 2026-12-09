@@ -1,22 +1,134 @@
-<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AR7 · Don&#x27;t drown it · Would You Survive?</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AR7 · Don't drown it · Would You Survive?</title>
 <style>
-html,body{margin:0;height:100%;background:#000;color:#fff}
-body{display:flex;flex-direction:column;justify-content:center;padding:8vw;box-sizing:border-box;
- font-family:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
- background:radial-gradient(120vw 70vh at 50% 110%,#ff55d955,#000 70%)}
-.tag{font-size:13px;letter-spacing:.14em;color:#ff55d9}
-h1{font-family:Archivo,"Arial Black",Impact,sans-serif;font-weight:900;font-size:22.0vw;line-height:.9;margin:.25em 0 .2em;color:#ff55d9;letter-spacing:-.02em}
-h2{font-size:18px;font-weight:700;margin:0 0 1.6em;text-transform:uppercase;letter-spacing:.06em}
-p{font-size:14px;line-height:1.6;max-width:34em;margin:0 0 1em;color:#ddd}
-a.btn{display:inline-block;margin-top:1em;padding:14px 20px;border:2px solid #ff55d9;color:#ff55d9;text-decoration:none;font-weight:700;letter-spacing:.1em;font-size:14px}
-footer{position:fixed;bottom:16px;left:8vw;font-size:11px;color:#888;letter-spacing:.1em}
-</style></head><body>
-<div class="tag">AR7 · PAGE 37 · ORBIT 08 · 16:30 GMT</div>
-<h1>GROW</h1>
-<h2>Don&#x27;t drown it</h2>
-<p>This orbit is still being built.</p><p>When it is ready, this same code on page 37 opens it.</p><p>Back to the book for now.</p>
-<footer>WOULD YOU SURVIVE A DAY IN SPACE?</footer>
-</body></html>
+  /* GROW = magenta on black: the book's chapter magenta #FF55D9 for small text and outlines (about 7.4:1 on the near-black boxes);
+     buttons are black type on solid magenta (about 7.6:1). Body text #f7e9f4 on the boxes is about 17:1. */
+  :root { --c: #ff55d9; --ink: #f7e9f4; --bg: rgba(10, 2, 9, .92); --dry: #ffb347; --good: #5fe08a; --wet: #6cc8ff; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink);
+    font: 14px/1.4 "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #ar { position: fixed; inset: 0; }
+  #ar video { object-fit: cover; }
+  .ui { position: fixed; left: 0; right: 0; z-index: 10; text-align: center; pointer-events: none; }
+  [hidden] { display: none !important; }
+  #start { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 40%, #3a0634 0%, #000 70%); pointer-events: auto; padding: 24px; }
+  #start .k { letter-spacing: .18em; font-size: 12px; color: var(--c); }
+  #start h1 { margin: 0; font: 700 34px/1.05 system-ui, sans-serif; letter-spacing: .02em; color: #fff; }
+  #start p { margin: 0; max-width: 320px; color: #f1dcec; }
+  button { font: 700 14px/1 inherit; letter-spacing: .14em; color: #000; background: var(--c); border: 0; border-radius: 999px;
+    padding: 16px 26px; pointer-events: auto; cursor: pointer; }
+  button:disabled { background: #2a0a26; color: var(--c); }
+  button.ghost { background: rgba(10, 2, 9, .94); color: var(--c); border: 1px solid var(--c); }   /* near-opaque: the camera view behind can be pale */
+  #caption, #note, #status { display: inline-block; max-width: min(92vw, 560px); padding: 8px 12px; border-radius: 8px;
+    background: var(--bg); opacity: 0; transition: opacity .35s; }
+  #caption.on, #note.on, #status.on { opacity: 1; }
+  #cap-wrap { bottom: calc(18px + env(safe-area-inset-bottom)); }
+  #caption::before { content: "CAPCOM  "; color: var(--c); font-size: 11px; letter-spacing: .14em; }
+  #note-wrap { top: calc(14px + env(safe-area-inset-top)); }
+  #note { font-style: italic; color: #fff; }
+  #note.mono { font-style: normal; letter-spacing: .14em; font-size: 12px; color: var(--c); }
+  #status-wrap { top: 42%; }
+  /* magenta labels with hairlines to the chamber */
+  #labels { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  #hair { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #hair line { stroke: var(--c); stroke-width: 1; }
+  #hair circle { fill: none; stroke: var(--c); stroke-width: 1.2; }
+  .lab { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11px; letter-spacing: .12em; color: var(--ink);
+    background: var(--bg); padding: 5px 8px; border-radius: 3px; border-left: 2px solid var(--c); opacity: 0; }
+  /* the water meter: hangs under the plant pillow */
+  #meter { position: fixed; z-index: 8; left: 0; top: 0; width: 230px; padding: 8px 10px 9px; border-radius: 10px; background: var(--bg);
+    border: 1px solid var(--c); opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #meter.on { opacity: 1; }
+  #meter .top { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .14em; color: var(--c); font-weight: 700; }
+  #meter .top b { color: #fff; font-size: 13px; letter-spacing: .08em; }
+  #meter .bar { position: relative; height: 8px; margin: 7px 0 4px; border-radius: 4px; overflow: hidden; display: flex; }
+  #meter .bar i { display: block; height: 100%; }
+  #meter .z1 { background: var(--dry); flex: 30 0 0; opacity: .85; } #meter .z2 { background: var(--good); flex: 42 0 0; opacity: .85; } #meter .z3 { background: var(--wet); flex: 28 0 0; opacity: .85; }
+  #meter .mk { position: absolute; top: -3px; width: 3px; height: 14px; margin-left: -1.5px; background: #fff; border-radius: 2px; box-shadow: 0 0 0 1.5px #000; }
+  #meter .zn { display: flex; font-size: 9px; letter-spacing: .12em; color: #cbb8c6; }
+  #meter .zn span { text-align: center; } #meter .zn span:nth-child(1) { flex: 30 0 0; } #meter .zn span:nth-child(2) { flex: 42 0 0; } #meter .zn span:nth-child(3) { flex: 28 0 0; }
+  #meter .zn span.on { color: #fff; font-weight: 700; }
+  #meter .bar-wrap { position: relative; }
+  /* WATER / LIGHT / TRY AGAIN / HARVEST */
+  #ctl-wrap { bottom: calc(70px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 12px; }
+  #ctl-wrap button { min-width: 118px; }
+  #light.white { background: #fff; color: #000; }
+  #again { background: var(--wet); color: #000; }
+  #fieldnote { position: fixed; z-index: 9; left: 12px; right: 12px; top: calc(58px + env(safe-area-inset-top)); max-width: 360px; margin: 0 auto;
+    padding: 12px 14px; border-radius: 10px; background: rgba(10, 2, 9, .92); border-top: 1px solid var(--c); opacity: 0; transform: translateY(-8px);
+    transition: opacity .5s, transform .5s; pointer-events: none; }
+  #fieldnote.on { opacity: 1; transform: none; }
+  #fieldnote .tag { font-size: 10px; letter-spacing: .16em; color: var(--c); font-weight: 700; }
+  #fieldnote .fig { font: 900 26px/1 system-ui, sans-serif; color: #fff; margin: 4px 0 6px; }
+  #fieldnote p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink); }
+  #q-wrap { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  #q { display: inline-block; max-width: 360px; margin: 0 12px; padding: 16px 18px; border-radius: 14px; background: rgba(10, 2, 9, .94); border: 1px solid var(--c); pointer-events: auto; }
+  #q .k { letter-spacing: .16em; font-size: 11px; color: var(--c); font-weight: 700; }
+  #q h2 { margin: 6px 0 6px; font: 700 18px/1.25 system-ui, sans-serif; color: #fff; }
+  #q p { margin: 0 0 14px; font-size: 12px; color: var(--ink); }
+  #q .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #card { left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
+  #card .box { pointer-events: auto; max-width: 360px; margin: 0 12px; padding: 18px 20px; border-radius: 14px; background: rgba(10, 2, 9, .94); border: 1px solid var(--c); text-align: left; }
+  #card .k { letter-spacing: .16em; font-size: 11px; color: var(--c); font-weight: 700; }
+  #card p { margin: 6px 0 10px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+  #card h2 { margin: 4px 0 14px; font: 700 18px/1.2 system-ui, sans-serif; color: #fff; }
+  #card .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  #card button { font-size: 12px; padding: 13px 16px; }
+  #room { inset: 0; background: #000; pointer-events: auto; z-index: 20; }
+  #room model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
+  #room .bar2 { position: absolute; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 12px; }
+  #room-hint { font-size: 11px; color: var(--ink); background: var(--bg); padding: 7px 10px; border-radius: 8px; text-align: left; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+} }
+</script>
+</head>
+<body>
+<div id="ar"></div>
+<div id="start" class="ui">
+  <div class="k">WOULD YOU SURVIVE? · AR 7 · GROW · 16:30 GMT</div>
+  <h1>Don't drown it</h1>
+  <p>Point your phone at page 37 and hold it about 30 cm above the book. A lettuce in its pink light will grow on your desk.</p>
+  <button id="start-btn" disabled>LOADING…</button>
+</div>
+<div id="labels"><svg id="hair"></svg></div>
+<div id="note-wrap" class="ui"><span id="note"></span></div>
+<div id="status-wrap" class="ui"><span id="status"></span></div>
+<div id="fieldnote" aria-live="polite"><div class="tag">FIELD NOTES · VEGGIE · 2015</div><div class="fig">10 August 2015</div>
+  <p>The ISS crew ate the first lettuce grown under NASA's Veggie experiment. The chamber glows magenta-pink because plants use mostly red and blue light and reflect the green.</p></div>
+<div id="meter" aria-live="polite">
+  <div class="top"><span>WATER</span><b id="day">DAY 0</b></div>
+  <div class="bar-wrap"><div class="bar"><i class="z1"></i><i class="z2"></i><i class="z3"></i></div><div class="mk" id="mk"></div></div>
+  <div class="zn"><span id="zn0">DRY</span><span id="zn1">GOOD</span><span id="zn2">DROWNING</span></div>
+</div>
+<div id="ctl-wrap" class="ui" hidden><button id="water">WATER</button><button id="again" hidden>TRY AGAIN</button><button id="harvest" hidden>HARVEST</button><button id="light" class="ghost">LIGHT</button></div>
+<div id="q-wrap" class="ui" hidden><div id="q">
+  <div class="k">COULD YOU? 7</div>
+  <h2>What would you miss most after six months away from everyone you love?</h2>
+  <p>1 point if you can name it in one word.</p>
+  <div class="row"><button id="q-yes">I CAN NAME IT</button><button id="q-no" class="ghost">I CAN'T</button></div>
+</div></div>
+<div id="cap-wrap" class="ui"><span id="caption"></span></div>
+<div id="card" class="ui" hidden><div class="box">
+  <div class="k" id="card-k">HARVEST · DAY 28</div>
+  <h2>Something you grew, 400 km from the nearest field.</h2>
+  <p>Back to the page. Orbit 09 is at 18:00.</p>
+  <div class="row"><button id="restart">RESTART</button><button id="place2" class="ghost">PLACE IN ROOM</button><button id="exit" class="ghost">EXIT</button></div>
+</div></div>
+<div id="room" class="ui" hidden>
+  <model-viewer id="room-mv" alt="The Veggie plant chamber at real size, 38 cm wide, with a full red romaine lettuce inside" ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed"
+    camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1.0" camera-orbit="25deg 70deg auto" environment-image="neutral"></model-viewer>
+  <div class="bar2"><span id="room-hint">Loading the chamber…</span><button id="room-close" class="ghost">CLOSE</button></div>
+</div>
+<script type="module" src="./src/ar07_grow.js"></script>
+</body>
+</html>

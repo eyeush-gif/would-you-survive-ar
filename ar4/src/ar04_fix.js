@@ -1,5 +1,5 @@
 // AR4 FIX · "The bolt that leaves" (95 s) · built on the AR3 engine (pure timeline, holding script clock, page clip, HTML hairline labels,
-// MindAR on page 21, model-viewer PLACE IN ROOM). Script: 03_SCRIPTS/AR04_FIX_The_Bolt_That_Leaves.md.
+// MindAR on page 29, model-viewer PLACE IN ROOM). Script: 03_SCRIPTS/AR04_FIX_The_Bolt_That_Leaves.md.
 // Scene units: metres. The printed page p.21 lies flat on y = 0 (300 x 240 mm), top of the page toward -Z.
 // Approved models (2026-12-08): EMU v001 (1.9 m, feet y = 0, front +Z), hardware v001 (same frame), Earth arc v001, FIX letters v001.
 // The script clock HOLDS twice: at 0:46 until the bolt has been turned 3 times (drag round the bolt; after 10 s idle it turns itself,
@@ -374,7 +374,7 @@ function loop() { tick(); requestAnimationFrame(loop); }
 
 async function startAR() {
   const { MindARThree } = await import('mindar-image-three');
-  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar04/wys_ar04_target_p21_v001.mind',
+  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar04/wys_ar04_target_p29_redesign_v001.mind',
     uiLoading: 'no', uiScanning: 'no', uiError: 'no', filterMinCF: 0.0001, filterBeta: 0.001 });
   const R = mindar.renderer;
   R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.localClippingEnabled = true;
@@ -383,8 +383,8 @@ async function startAR() {
   worldRoot.rotation.set(Math.PI / 2, 0, 0); worldRoot.scale.setScalar(1 / PAGE_W); page.visible = false;
   anchor.group.add(worldRoot);
   anchor.onTargetFound = () => { state.tracking = true; status(''); if (state.phase !== 'running') beginTimeline(); };
-  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 21'); };
-  status('Point the camera at page 21');
+  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 29'); };
+  status('Point the camera at page 29');
   await mindar.start();
   renderer.domElement.style.display = 'none';
   mindar.scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -413,7 +413,7 @@ function closeRoom() { $('room').hidden = true; state.roomOpen = false; }
 function restart() {
   if (audio) audio.stop();
   $('card').hidden = true; $('choice-wrap').hidden = true; state.phase = 'idle'; closeRoom();
-  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 21');
+  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 29');
 }
 
 window.__ar04 = { ready: false, fake: FAKE, state, stateAt, fakeT: 0, last: null, t: 0, programs: () => renderer.info.programs.length,

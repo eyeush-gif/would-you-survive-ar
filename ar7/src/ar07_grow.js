@@ -1,4 +1,4 @@
-// AR7 GROW · "Don't drown it" (~95-105 s) · built on the AR6 engine (script clock, HTML hairline labels, MindAR on page 37,
+// AR7 GROW · "Don't drown it" (~95-105 s) · built on the AR6 engine (script clock, HTML hairline labels, MindAR on page 45,
 // model-viewer PLACE IN ROOM). Script: 03_SCRIPTS/AR07_GROW_Dont_Drown_It.md.
 // Approved assets (2026-12-09): Veggie chamber v001 (Forma, real size 38 x 33 x 43 cm, shown x0.5 on the page), red romaine lettuce
 // v001 (Blender, 5 stage meshes day 0/7/14/21/28 + harvest_leaf, same frame as the chamber), GROW letters v001 (magenta, G 1.0 -> W 2.2),
@@ -431,7 +431,7 @@ function loop() { tick(); requestAnimationFrame(loop); }
 
 async function startAR() {
   const { MindARThree } = await import('mindar-image-three');
-  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar07/wys_ar07_target_p37_v001.mind',
+  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar07/wys_ar07_target_p45_redesign_v001.mind',
     uiLoading: 'no', uiScanning: 'no', uiError: 'no', filterMinCF: 0.0001, filterBeta: 0.001 });
   const R = mindar.renderer;
   R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping;
@@ -440,8 +440,8 @@ async function startAR() {
   worldRoot.rotation.set(Math.PI / 2, 0, 0); worldRoot.scale.setScalar(1 / PAGE_W); page.visible = false;
   anchor.group.add(worldRoot);
   anchor.onTargetFound = () => { state.tracking = true; status(''); if (state.phase !== 'running') beginTimeline(); };
-  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 37'); };
-  status('Point the camera at page 37');
+  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 45'); };
+  status('Point the camera at page 45');
   await mindar.start();
   renderer.domElement.style.display = 'none';
   mindar.scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -458,7 +458,7 @@ async function onStart() {
 function restart() {
   if (audio) audio.stop();
   $('card').hidden = true; state.phase = 'idle'; closeRoom();
-  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 37');
+  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 45');
 }
 
 // pinch to resize the chamber (two fingers anywhere but the buttons); one finger drags round it when there is no camera

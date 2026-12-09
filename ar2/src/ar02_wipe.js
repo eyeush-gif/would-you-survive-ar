@@ -394,7 +394,7 @@ function loop() { tick(); requestAnimationFrame(loop); }
 
 async function startAR() {
   const { MindARThree } = await import('mindar-image-three');
-  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar02/wys_ar02_target_p13_v001.mind',
+  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar02/wys_ar02_target_p17_redesign_v001.mind',
     uiLoading: 'no', uiScanning: 'no', uiError: 'no', filterMinCF: 0.0001, filterBeta: 0.001 });
   const R = mindar.renderer;
   R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.localClippingEnabled = true;
@@ -403,8 +403,8 @@ async function startAR() {
   worldRoot.rotation.set(Math.PI / 2, 0, 0); worldRoot.scale.setScalar(1 / PAGE_W); page.visible = false;
   anchor.group.add(worldRoot);
   anchor.onTargetFound = () => { state.tracking = true; status(''); if (state.phase !== 'running' && !state.card) beginTimeline(); };
-  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 13'); };
-  status('Point the camera at page 13');
+  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 17'); };
+  status('Point the camera at page 17');
   await mindar.start();
   renderer.domElement.style.display = 'none';
   mindar.scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -441,7 +441,7 @@ function restart() {
   if (audio) audio.stop();
   $('card').hidden = true; for (const id of ['card-2', 'card-3', 'card-done']) $(id).hidden = id !== 'card-2';
   state.phase = 'idle'; state.flushAt = Infinity; state.card = 0; state.place = false; $('flush').hidden = true; closeRoom();
-  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 13');
+  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 17');
 }
 
 window.__ar02 = { ready: false, fake: FAKE, state, stateAt, fakeT: 0, last: null, t: 0, programs: () => renderer.info.programs.length, tris: () => renderer.info.render.triangles, calls: () => renderer.info.render.calls,

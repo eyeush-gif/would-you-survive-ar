@@ -548,7 +548,7 @@ function loop() { tick(); requestAnimationFrame(loop); }
 
 async function startAR() {
   const { MindARThree } = await import('mindar-image-three');
-  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/wys_ar01_target_p09_v001.mind',
+  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/wys_ar01_target_p11_redesign_v001.mind',
     uiLoading: 'no', uiScanning: 'no', uiError: 'no', filterMinCF: 0.0001, filterBeta: 0.001 });
   const R = mindar.renderer;
   R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.localClippingEnabled = true;
@@ -558,8 +558,8 @@ async function startAR() {
   worldRoot.scale.setScalar(1 / PAGE_W); page.visible = false;   // the real page replaces the printed-page texture
   anchor.group.add(worldRoot);
   anchor.onTargetFound = () => { state.tracking = true; status(''); if (state.phase !== 'running' && !state.card) beginTimeline(); };
-  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 9'); };
-  status('Point the camera at page 9');
+  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 11'); };
+  status('Point the camera at page 11');
   await mindar.start();
   renderer.domElement.style.display = 'none';
   r3 = { renderer: R, scene: mindar.scene, camera: mindar.camera }; state.ar = true;
@@ -595,7 +595,7 @@ function closeRoom() { $('room').hidden = true; state.roomOpen = false; }
 function restart() {
   audio.stop(); $('card').hidden = true; $('card-q').hidden = false; $('card-done').hidden = true;
   state.phase = 'idle'; state.zipAt = Infinity; state.rulerAt = Infinity; state.card = false; state.place = false; $('plus5btn').hidden = true; $('place-wrap').hidden = true; closeRoom();
-  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 9');
+  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 11');
 }
 
 window.__ar01 = { ready: false, mode: MODE, state, poseAt, programs: () => renderer.info.programs.length, tris: () => renderer.info.render.triangles, calls: () => renderer.info.render.calls, info: null, last: null, t: 0,

@@ -1,5 +1,5 @@
 // AR6 STARE · "Ninety minutes, in ninety seconds" (~110 s) · built on the AR5 engine (pure timeline, script clock, HTML hairline
-// labels, MindAR on page 33, model-viewer PLACE IN ROOM as in AR4). Script: 03_SCRIPTS/AR06_STARE_Ninety_Minutes.md.
+// labels, MindAR on page 41, model-viewer PLACE IN ROOM as in AR4). Script: 03_SCRIPTS/AR06_STARE_Ninety_Minutes.md.
 // Approved assets (2026-12-08): Cupola v001 (Forma, 7 hinged shutters) drawn as a SCREEN-LOCKED overlay (2nd scene + camera rendered
 // over the main one); Earth globe v001 built in code (src/ar06_earth.js, NASA maps, 2k); STARE letters v001 (teal).
 // Scene units: metres. The printed page p.33 lies flat on y = 0 (300 x 240 mm), top of the page toward -Z, reader at +Z.
@@ -395,7 +395,7 @@ function loop() { tick(); requestAnimationFrame(loop); }
 
 async function startAR() {
   const { MindARThree } = await import('mindar-image-three');
-  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar06/wys_ar06_target_p33_v001.mind',
+  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar06/wys_ar06_target_p41_redesign_v001.mind',
     uiLoading: 'no', uiScanning: 'no', uiError: 'no', filterMinCF: 0.0001, filterBeta: 0.001 });
   const R = mindar.renderer;
   R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping;
@@ -404,8 +404,8 @@ async function startAR() {
   worldRoot.rotation.set(Math.PI / 2, 0, 0); worldRoot.scale.setScalar(1 / PAGE_W); page.visible = false;
   anchor.group.add(worldRoot);
   anchor.onTargetFound = () => { state.tracking = true; status(''); if (state.phase !== 'running') beginTimeline(); };
-  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 33'); };
-  status('Point the camera at page 33');
+  anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 41'); };
+  status('Point the camera at page 41');
   await mindar.start();
   renderer.domElement.style.display = 'none';
   const env = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -423,7 +423,7 @@ async function onStart() {
 function restart() {
   if (audio) audio.stop();
   $('card').hidden = true; state.phase = 'idle'; closeRoom();
-  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 33');
+  if (!state.ar || state.tracking) beginTimeline(); else status('Point the camera at page 41');
 }
 
 // pinch to resize the globe (two fingers anywhere but the buttons)

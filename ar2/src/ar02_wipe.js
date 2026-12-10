@@ -393,7 +393,7 @@ function loop() { tick(); requestAnimationFrame(loop); }
 
 async function startAR() {
   const { MindARThree } = await import('mindar-image-three');
-  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar02/wys_ar02_target_p17_redesign_v001.mind',
+  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: './assets/ar02/wys_ar02_target_p17_11x9in_v001.mind',
     uiLoading: 'no', uiScanning: 'no', uiError: 'no', filterMinCF: 0.0001, filterBeta: 0.001 });
   const R = mindar.renderer;
   R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.localClippingEnabled = true;

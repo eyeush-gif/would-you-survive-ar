@@ -418,7 +418,7 @@ async function placeInRoom() {
   if (mv.canActivateAR) { $('room-hint').textContent = 'Point at the floor. The suit is 1:1, about 1.9 m tall.'; await new Promise(r => setTimeout(r, 300)); mv.activateAR(); }
   else $('room-hint').textContent = 'MAKE IT BIG · drag to walk round the suit. AR room placement needs a phone with AR.';
 }
-function closeRoom() { $('room').hidden = true; state.roomOpen = false; resumeCamera(); }
+function closeRoom() { $('room').hidden = true; state.roomOpen = false; resumeCamera(); if (skipped) { skipped = false; $('start').hidden = false; } }
 function restart() {
   if (audio) audio.stop();
   $('card').hidden = true; $('choice-wrap').hidden = true; state.phase = 'idle'; closeRoom();
@@ -444,3 +444,21 @@ Promise.all([modelsLoaded, audio ? audio.loaded : null]).then(([mi]) => {
   else { state.phase = 'idle'; $('start-btn').disabled = false; $('start-btn').textContent = 'TAP TO START'; }
   if (!FAKE) requestAnimationFrame(loop); else tick();
 }).catch((e) => { window.__ar04 && (window.__ar04.error = String(e)); console.error(e); const b = $('start-btn'); if (b) b.textContent = 'Could not load: ' + e.message; });
+
+// ---------- SKIP TO 3D MODEL: skip the lesson -> the 3D model -> PLACE IN ROOM -> photo with the phone's own AR camera ----------
+let skipped = false;
+async function skipTo3D() {
+  skipped = true; $('start').hidden = true;
+  const mv = $('room-mv'); $('room').hidden = false; state.roomOpen = true;
+  $('room-place').hidden = true; $('room-hint').textContent = 'Loading the 3D model…';
+  await preloadRoom();
+  if (!mv.getAttribute('src')) mv.setAttribute('src', './assets/ar04/wys_ar04_room_v001.glb');
+  try { await mv.updateComplete; } catch (e) {}
+  const canAR = !!mv.canActivateAR;
+  $('room-place').hidden = !canAR;
+  $('room-hint').textContent = !canAR ? 'Drag to turn it. Room placement needs a phone with AR.'
+    : IS_IOS ? 'Drag to turn it. Tap PLACE IN ROOM, then the white shutter button takes a photo with it.'
+    : 'Drag to turn it. Tap PLACE IN ROOM, then take a screenshot for a photo with it.';
+}
+$('skip-btn').addEventListener('click', skipTo3D);
+$('room-place').addEventListener('click', () => { pauseCamera(); $('room-mv').activateAR(); });

@@ -409,7 +409,7 @@ async function startAR() {
   anchor.onTargetFound = () => { state.tracking = true; status(''); if (state.phase !== 'running') beginTimeline(); };
   anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 35'); };
   status('Point the camera at page 35');
-  await mindar.start();
+  await mindar.start(); arCam = mindar;
   renderer.domElement.style.display = 'none';
   mindar.scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
   r3 = { renderer: R, scene: mindar.scene, camera: mindar.camera }; state.ar = true;
@@ -447,3 +447,30 @@ Promise.all([modelsLoaded, audio ? audio.loaded : null]).then(([mi]) => {
   else { state.phase = 'idle'; $('start-btn').disabled = false; $('start-btn').textContent = 'TAP TO START'; }
   if (!FAKE) requestAnimationFrame(loop); else tick();
 }).catch((e) => { window.__ar05 && (window.__ar05.error = String(e)); console.error(e); const b = $('start-btn'); if (b) b.textContent = 'Could not load: ' + e.message; });
+
+// ---------- SKIP TO 3D MODEL: skip the lesson -> the cabin table at real size -> PLACE IN ROOM -> photo with the phone's own AR camera ----------
+let roomLoad = null;
+function preloadRoom() { if (!roomLoad) roomLoad = import('https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js').catch(e => { state.roomError = String(e); }); return roomLoad; }
+// iOS Quick Look / Android Scene Viewer cannot start AR while this page still holds the camera.
+let arCam = null;
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function pauseCamera() { if (arCam && !arCam._wysPaused) { try { arCam.stop(); arCam._wysPaused = true; } catch (e) { console.warn('camera pause', e); } } }
+async function resumeCamera() { if (arCam && arCam._wysPaused) { arCam._wysPaused = false; try { await arCam.start(); } catch (e) { console.warn('camera resume', e); } } }
+let skipped = false;
+async function skipTo3D() {
+  skipped = true; $('start').hidden = true;
+  const mv = $('room-mv'); $('room').hidden = false; state.roomOpen = true;
+  $('room-place').hidden = true; $('room-hint').textContent = 'Loading the 3D model…';
+  await preloadRoom();
+  if (!mv.getAttribute('src')) mv.setAttribute('src', './assets/ar05/wys_ar05_room_v001.glb');
+  try { await mv.updateComplete; } catch (e) {}
+  const canAR = !!mv.canActivateAR;
+  $('room-place').hidden = !canAR;
+  $('room-hint').textContent = !canAR ? 'Drag to turn it. Room placement needs a phone with AR.'
+    : IS_IOS ? 'Drag to turn it. Tap PLACE IN ROOM, point at a table, then the white shutter button takes a photo with it.'
+    : 'Drag to turn it. Tap PLACE IN ROOM, point at a table, then take a screenshot for a photo with it.';
+}
+function closeRoom() { $('room').hidden = true; state.roomOpen = false; resumeCamera(); if (skipped) { skipped = false; $('start').hidden = false; } }
+$('skip-btn').addEventListener('click', skipTo3D);
+$('room-place').addEventListener('click', () => { pauseCamera(); $('room-mv').activateAR(); });
+$('room-close').addEventListener('click', closeRoom);

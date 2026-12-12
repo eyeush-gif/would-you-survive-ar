@@ -492,7 +492,7 @@ async function placeInRoom() {
   if (mv.canActivateAR) { $('room-hint').textContent = 'Point at your desk. The chamber is real size: 38 cm wide, 43 cm tall.'; await new Promise(r => setTimeout(r, 300)); mv.activateAR(); }
   else $('room-hint').textContent = 'Drag to walk round the chamber. Desk placement needs a phone with AR.';
 }
-function closeRoom() { $('room').hidden = true; state.roomOpen = false; resumeCamera(); }
+function closeRoom() { $('room').hidden = true; state.roomOpen = false; resumeCamera(); if (skipped) { skipped = false; $('start').hidden = false; } }
 
 window.__ar07 = { ready: false, fake: FAKE, state, G, stateAt, fakeT: 0, last: null, t: 0, programs: () => renderer.info.programs.length,
   tris: () => renderer.info.render.triangles, calls: () => renderer.info.render.calls, start: () => onStart(), tick: () => tick(), parts: () => parts,
@@ -522,3 +522,21 @@ Promise.all([lettersLoaded, partsReady, audio ? audio.loaded : null]).then(([li,
   else { state.phase = 'idle'; $('start-btn').disabled = false; $('start-btn').textContent = 'TAP TO START'; }
   if (!FAKE) requestAnimationFrame(loop); else tick();
 }).catch((e) => { window.__ar07 && (window.__ar07.error = String(e)); console.error(e); const b = $('start-btn'); if (b) b.textContent = 'Could not load: ' + e.message; });
+
+// ---------- SKIP TO 3D MODEL: skip the lesson -> the 3D model -> PLACE IN ROOM -> photo with the phone's own AR camera ----------
+let skipped = false;
+async function skipTo3D() {
+  skipped = true; $('start').hidden = true;
+  const mv = $('room-mv'); $('room').hidden = false; state.roomOpen = true;
+  $('room-place').hidden = true; $('room-hint').textContent = 'Loading the 3D model…';
+  await preloadRoom();
+  if (!mv.getAttribute('src')) mv.setAttribute('src', './assets/ar07/wys_ar07_room_v001.glb');
+  try { await mv.updateComplete; } catch (e) {}
+  const canAR = !!mv.canActivateAR;
+  $('room-place').hidden = !canAR;
+  $('room-hint').textContent = !canAR ? 'Drag to turn it. Room placement needs a phone with AR.'
+    : IS_IOS ? 'Drag to turn it. Tap PLACE IN ROOM, then the white shutter button takes a photo with it.'
+    : 'Drag to turn it. Tap PLACE IN ROOM, then take a screenshot for a photo with it.';
+}
+$('skip-btn').addEventListener('click', skipTo3D);
+$('room-place').addEventListener('click', () => { pauseCamera(); $('room-mv').activateAR(); });

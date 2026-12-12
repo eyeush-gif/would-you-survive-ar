@@ -83,6 +83,7 @@
   #room model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
   #room .bar2 { position: absolute; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 12px; }
   #room-hint { font-size: 11px; color: var(--ink); background: var(--bg); padding: 7px 10px; border-radius: 8px; text-align: left; }
+  #room-place { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(28px + env(safe-area-inset-bottom)); min-width: 220px; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -99,6 +100,7 @@
   <h1>Don't drown it</h1>
   <p>Point your phone at page 45 and hold it about 30 cm above the book. A lettuce in its pink light will grow on your desk.</p>
   <button id="start-btn" disabled>LOADING…</button>
+  <button id="skip-btn" class="ghost">SKIP TO 3D MODEL</button>
 </div>
 <div id="labels"><svg id="hair"></svg></div>
 <div id="note-wrap" class="ui"><span id="note"></span></div>
@@ -124,8 +126,9 @@
   <div class="row"><button id="restart">RESTART</button><button id="place2" class="ghost">PLACE IN ROOM</button><button id="exit" class="ghost">EXIT</button></div>
 </div></div>
 <div id="room" class="ui" hidden>
-  <model-viewer id="room-mv" ios-src="./assets/ar07/wys_ar07_room_v001.usdz" alt="The Veggie plant chamber at real size, 38 cm wide, with a full red romaine lettuce inside" ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed"
-    camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1.0" camera-orbit="25deg 70deg auto" environment-image="neutral"></model-viewer>
+  <model-viewer id="room-mv" ios-src="./assets/ar07/wys_ar07_room_v001.usdz" alt="The Veggie plant chamber at real size, 38 cm wide, with a full red romaine lettuce inside" ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto"
+    camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1.0" camera-orbit="25deg 70deg auto" environment-image="neutral"><span slot="ar-button" style="display:none"></span></model-viewer>
+  <button id="room-place" hidden>PLACE IN ROOM</button>
   <div class="bar2"><span id="room-hint">Loading the chamber…</span><button id="room-close" class="ghost">CLOSE</button></div>
 </div>
 <script type="module" src="./src/ar07_grow.js"></script>

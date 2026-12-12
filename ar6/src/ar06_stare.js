@@ -406,7 +406,7 @@ async function startAR() {
   anchor.onTargetFound = () => { state.tracking = true; status(''); if (state.phase !== 'running') beginTimeline(); };
   anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 41'); };
   status('Point the camera at page 41');
-  await mindar.start();
+  await mindar.start(); arCam = mindar;
   renderer.domElement.style.display = 'none';
   const env = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
   mindar.scene.environment = env; ov.scene.environment = env;
@@ -438,15 +438,24 @@ window.addEventListener('pointerup', endPtr); window.addEventListener('pointerca
 // PLACE IN ROOM: the Earth 1.2 m across, floating at eye height (bottom ~0.9 m up), with the teal orbit and the station
 let roomLoad = null;
 function preloadRoom() { if (!roomLoad) roomLoad = import('https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js').catch(e => { state.roomError = String(e); }); return roomLoad; }
+// iOS Quick Look / Android Scene Viewer cannot start AR while this page still holds the camera:
+// release the MindAR camera while the room view is open, restart it when the room view closes.
+let arCam = null;
+// iPhone/iPad: Quick Look opens the pre-built USDZ (ios-src) directly, so do not wait for the GLB.
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function pauseCamera() { if (arCam && !arCam._wysPaused) { try { arCam.stop(); arCam._wysPaused = true; } catch (e) { console.warn('camera pause', e); } } }
+async function resumeCamera() { if (arCam && arCam._wysPaused) { arCam._wysPaused = false; try { await arCam.start(); } catch (e) { console.warn('camera resume', e); } } }
 async function placeInRoom() {
   await preloadRoom();
+  pauseCamera();
+  $('room-hint').textContent = 'Opening AR…';
   const mv = $('room-mv'); $('room').hidden = false; state.roomOpen = true;
   if (!mv.getAttribute('src')) mv.setAttribute('src', './assets/ar06/wys_ar06_room_v001.glb');
   try { await mv.updateComplete; } catch (e) {}
-  if (mv.canActivateAR) { $('room-hint').textContent = 'Point at the floor. The Earth is 1.2 m across, at eye height.'; mv.activateAR(); }
+  if (mv.canActivateAR) { $('room-hint').textContent = 'Point at the floor. The Earth is 1.2 m across, at eye height.'; await new Promise(r => setTimeout(r, 300)); mv.activateAR(); }
   else $('room-hint').textContent = 'Drag to walk round the Earth. Room placement needs a phone with AR.';
 }
-function closeRoom() { $('room').hidden = true; state.roomOpen = false; }
+function closeRoom() { $('room').hidden = true; state.roomOpen = false; resumeCamera(); }
 
 window.__ar06 = { ready: false, fake: FAKE, state, stateAt, fakeT: 0, last: null, t: 0, programs: () => renderer.info.programs.length,
   tris: () => renderer.info.render.triangles, calls: () => renderer.info.render.calls, start: () => onStart(), tick: () => tick(), parts: () => parts, ov,

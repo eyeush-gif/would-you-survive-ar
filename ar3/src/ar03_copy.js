@@ -333,7 +333,7 @@ async function startAR() {
   anchor.onTargetFound = () => { state.tracking = true; status(''); if (state.phase !== 'running' && !state.card) beginTimeline(); };
   anchor.onTargetLost = () => { state.tracking = false; status('Point the camera at page 23'); };
   status('Point the camera at page 23');
-  await mindar.start();
+  await mindar.start(); arCam = mindar;
   renderer.domElement.style.display = 'none';
   mindar.scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
   r3 = { renderer: R, scene: mindar.scene, camera: mindar.camera }; state.ar = true;
@@ -354,16 +354,25 @@ function answer(q, a) {
 // PLACE IN ROOM / MAKE IT BIG: the station about 1.5 m long on the floor
 let roomLoad = null;
 function preloadRoom() { if (!roomLoad) roomLoad = import('https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js').catch(e => { state.roomError = String(e); }); return roomLoad; }
+// iOS Quick Look / Android Scene Viewer cannot start AR while this page still holds the camera:
+// release the MindAR camera while the room view is open, restart it when the room view closes.
+let arCam = null;
+// iPhone/iPad: Quick Look opens the pre-built USDZ (ios-src) directly, so do not wait for the GLB.
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function pauseCamera() { if (arCam && !arCam._wysPaused) { try { arCam.stop(); arCam._wysPaused = true; } catch (e) { console.warn('camera pause', e); } } }
+async function resumeCamera() { if (arCam && arCam._wysPaused) { arCam._wysPaused = false; try { await arCam.start(); } catch (e) { console.warn('camera resume', e); } } }
 async function placeInRoom() {
   await preloadRoom();
+  pauseCamera();
+  $('room-hint').textContent = 'Opening AR…';
   const mv = $('room-mv'); $('room').hidden = false;
   if (!mv.getAttribute('src')) mv.setAttribute('src', './assets/ar03/wys_ar03_iss_room_v001.glb');
-  if (!mv.loaded) await new Promise(r => mv.addEventListener('load', r, { once: true }));
+  if (!IS_IOS && !mv.loaded) await new Promise(r => mv.addEventListener('load', r, { once: true }));
   state.roomOpen = true;
-  if (mv.canActivateAR) { $('room-hint').textContent = 'Point at the floor. The station is about 1.5 m long; the real one is the size of a football pitch.'; mv.activateAR(); }
+  if (mv.canActivateAR) { $('room-hint').textContent = 'Point at the floor. The station is about 1.5 m long; the real one is the size of a football pitch.'; await new Promise(r => setTimeout(r, 300)); mv.activateAR(); }
   else $('room-hint').textContent = 'MAKE IT BIG · drag to turn the station. AR room placement needs a phone with AR.';
 }
-function closeRoom() { $('room').hidden = true; state.roomOpen = false; }
+function closeRoom() { $('room').hidden = true; state.roomOpen = false; resumeCamera(); }
 function restart() {
   if (audio) audio.stop();
   $('card').hidden = true; $('card-4').hidden = false; $('card-done').hidden = true; $('copy').hidden = true;

@@ -1,22 +1,123 @@
-<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AR8 · The link drops · Would You Survive?</title>
 <style>
-html,body{margin:0;height:100%;background:#000;color:#fff}
-body{display:flex;flex-direction:column;justify-content:center;padding:8vw;box-sizing:border-box;
- font-family:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
- background:radial-gradient(120vw 70vh at 50% 110%,#8fe6a055,#000 70%)}
-.tag{font-size:13px;letter-spacing:.14em;color:#8fe6a0}
-h1{font-family:Archivo,"Arial Black",Impact,sans-serif;font-weight:900;font-size:22.0vw;line-height:.9;margin:.25em 0 .2em;color:#8fe6a0;letter-spacing:-.02em}
-h2{font-size:18px;font-weight:700;margin:0 0 1.6em;text-transform:uppercase;letter-spacing:.06em}
-p{font-size:14px;line-height:1.6;max-width:34em;margin:0 0 1em;color:#ddd}
-a.btn{display:inline-block;margin-top:1em;padding:14px 20px;border:2px solid #8fe6a0;color:#8fe6a0;text-decoration:none;font-weight:700;letter-spacing:.1em;font-size:14px}
-footer{position:fixed;bottom:16px;left:8vw;font-size:11px;color:#888;letter-spacing:.1em}
-</style></head><body>
-<div class="tag">AR8 · PAGE 45 · ORBIT 10 · 19:30 GMT</div>
-<h1>CALL</h1>
-<h2>The link drops</h2>
-<p>This orbit is still being built.</p><p>When it is ready, this same code on page 51 opens it.</p><p>Back to the book for now.</p>
-<footer>WOULD YOU SURVIVE A DAY IN SPACE?</footer>
-</body></html>
+  /* CALL = soft green on black: the book's chapter green #8FE6A0 for small text and outlines (about 13:1 on the near-black boxes);
+     buttons are black type on solid green (about 14:1). Body text #eaf6ec on the boxes is about 17:1. */
+  :root { --c: #8fe6a0; --ink: #eaf6ec; --bg: rgba(3, 10, 5, .92); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink);
+    font: 14px/1.4 "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #ar { position: fixed; inset: 0; }
+  #ar video { object-fit: cover; }
+  .ui { position: fixed; left: 0; right: 0; z-index: 10; text-align: center; pointer-events: none; }
+  [hidden] { display: none !important; }
+  #start { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 40%, #0e3a1c 0%, #000 70%); pointer-events: auto; padding: 24px; }
+  #start .k { letter-spacing: .18em; font-size: 12px; color: var(--c); }
+  #start h1 { margin: 0; font: 700 34px/1.05 system-ui, sans-serif; letter-spacing: .02em; color: #fff; }
+  #start p { margin: 0; max-width: 320px; color: #dcefe0; }
+  button { font: 700 14px/1 inherit; letter-spacing: .14em; color: #000; background: var(--c); border: 0; border-radius: 999px;
+    padding: 16px 26px; pointer-events: auto; cursor: pointer; }
+  button:disabled { background: #0f2a17; color: var(--c); }
+  button.ghost { background: rgba(3, 10, 5, .94); color: var(--c); border: 1px solid var(--c); }   /* near-opaque: the camera view behind can be pale */
+  #room { inset: 0; background: #000; pointer-events: auto; z-index: 20; }
+  #room model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
+  #room .bar2 { position: absolute; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 12px; }
+  #room-hint { font-size: 11px; color: var(--ink); background: var(--bg); padding: 7px 10px; border-radius: 8px; text-align: left; }
+  #room-place { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(28px + env(safe-area-inset-bottom)); min-width: 220px; }
+  #caption, #note, #status { display: inline-block; max-width: min(92vw, 560px); padding: 8px 12px; border-radius: 8px;
+    background: var(--bg); opacity: 0; transition: opacity .35s; }
+  #caption.on, #note.on, #status.on { opacity: 1; }
+  #cap-wrap { bottom: calc(18px + env(safe-area-inset-bottom)); }
+  #cap-who { color: var(--c); font-size: 11px; letter-spacing: .14em; margin-right: 8px; }
+  #caption.home #cap-txt { font-style: italic; }
+  #note-wrap { top: calc(14px + env(safe-area-inset-top)); }
+  #note { font-style: italic; color: #fff; }
+  #note.mono { font-style: normal; letter-spacing: .14em; font-size: 12px; color: var(--c); }
+  #status-wrap { top: 42%; }
+  /* HUD: speed + where, signal bars, call state */
+  #hud-wrap { top: calc(56px + env(safe-area-inset-top)); display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 0 8px; }
+  .hud { display: inline-block; padding: 7px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--c); opacity: 0; transition: opacity .4s; text-align: left; }
+  .hud.on { opacity: 1; }
+  .hud .k { font-size: 10px; letter-spacing: .16em; color: var(--c); }
+  .hud .t { font: 700 15px/1.2 ui-monospace, Consolas, monospace; color: #fff; letter-spacing: .06em; white-space: nowrap; }
+  #h-bars .t { letter-spacing: .18em; }
+  #los-wrap { top: 30%; }
+  #los { display: inline-block; font: 700 18px/1 ui-monospace, Consolas, monospace; letter-spacing: .16em; color: #000; background: var(--c);
+    padding: 12px 16px; border-radius: 8px; opacity: 0; transition: opacity .25s; }
+  #los.on { opacity: 1; }
+  /* green labels with hairlines (handset, letter, relay) */
+  #labels { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  #hair { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #hair line { stroke: var(--c); stroke-width: 1; }
+  #hair circle { fill: none; stroke: var(--c); stroke-width: 1.2; }
+  .lab { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11px; letter-spacing: .12em; color: var(--ink);
+    background: var(--bg); padding: 5px 8px; border-radius: 3px; border-left: 2px solid var(--c); opacity: 0; }
+  /* CALL HOME */
+  #call-wrap { bottom: calc(70px + env(safe-area-inset-bottom)); }
+  #call { min-width: 170px; }
+  #call.pulse { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(143, 230, 160, .55); } 50% { box-shadow: 0 0 0 12px rgba(143, 230, 160, 0); } }
+  #fieldnote { position: fixed; z-index: 9; left: 12px; right: 12px; top: calc(122px + env(safe-area-inset-top)); max-width: 360px; margin: 0 auto;
+    padding: 12px 14px; border-radius: 10px; background: rgba(3, 10, 5, .94); border-top: 1px solid var(--c); opacity: 0; transform: translateY(-8px);
+    transition: opacity .5s, transform .5s; pointer-events: none; }
+  #fieldnote.on { opacity: 1; transform: none; }
+  #fieldnote .tag { font-size: 10px; letter-spacing: .16em; color: var(--c); font-weight: 700; }
+  #fieldnote p { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--ink); }
+  #card { left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
+  #card .box { pointer-events: auto; max-width: 360px; margin: 0 12px; padding: 18px 20px; border-radius: 14px; background: rgba(3, 10, 5, .94); border: 1px solid var(--c); text-align: left; }
+  #card .k { letter-spacing: .16em; font-size: 11px; color: var(--c); font-weight: 700; }
+  #card p { margin: 6px 0 10px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+  #card h2 { margin: 4px 0 14px; font: 700 18px/1.2 system-ui, sans-serif; color: #fff; }
+  #card .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  #card button { font-size: 12px; padding: 13px 16px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+} }
+</script>
+</head>
+<body>
+<div id="ar"></div>
+<div id="room" class="ui" hidden>
+  <model-viewer id="room-mv" ios-src="./assets/ar08/wys_ar08_room_v001.usdz" alt="The station's keypad handset with its coiled cord, beside an open postcard: Greetings from orbit 10, at real size" ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto"
+    camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1.0" camera-orbit="15deg 70deg auto" environment-image="neutral"><span slot="ar-button" style="display:none"></span></model-viewer>
+  <button id="room-place" hidden>PLACE IN ROOM</button>
+  <div class="bar2"><span id="room-hint">Loading the handset…</span><button id="room-close" class="ghost">CLOSE</button></div>
+</div>
+<div id="start" class="ui">
+  <div class="k">WOULD YOU SURVIVE? · AR 8 · CALL · 19:30 GMT</div>
+  <h1>The link drops</h1>
+  <p>Point your phone at page 51 and hold it about 30 cm above the book. A phone, and a letter from home, will float up next to you. Sound on.</p>
+  <button id="start-btn" disabled>LOADING…</button>
+  <button id="skip-btn" class="ghost">SKIP TO 3D MODEL</button>
+</div>
+<div id="labels"><svg id="hair"></svg></div>
+<div id="note-wrap" class="ui"><span id="note"></span></div>
+<div id="hud-wrap" class="ui">
+  <div class="hud" id="h-where"><div class="k">SPEED · WHERE</div><div class="t" id="where">8 km/s · OVER THE PACIFIC</div></div>
+  <div class="hud" id="h-bars"><div class="k">SIGNAL</div><div class="t" id="bars">▮▮▮▮</div></div>
+  <div class="hud" id="h-call"><div class="k">CALL</div><div class="t" id="callst">DIALLING</div></div>
+</div>
+<div id="los-wrap" class="ui"><span id="los">LOS · LOSS OF SIGNAL</span></div>
+<div id="status-wrap" class="ui"><span id="status"></span></div>
+<div id="fieldnote" aria-live="polite"><div class="tag" id="fn-tag">FIELD NOTES · CALLING HOME</div><p id="fn-body"></p></div>
+<div id="call-wrap" class="ui" hidden><button id="call" class="pulse">CALL HOME</button></div>
+<div id="cap-wrap" class="ui"><span id="caption"><span id="cap-who">CAPCOM</span><span id="cap-txt"></span></span></div>
+<div id="card" class="ui" hidden><div class="box">
+  <div class="k" id="card-k">COULD YOU? 8</div>
+  <h2 id="card-h">What would you miss most after six months away from everyone you love?</h2>
+  <p id="card-p">1 point if you can name it in one word.</p>
+  <div class="row" id="card-q"><button id="q-yes">I CAN NAME IT</button><button id="q-no" class="ghost">I CAN'T</button></div>
+  <div class="row" id="card-end" hidden><button id="again">CALL AGAIN</button><button id="place2" class="ghost">PLACE IN ROOM</button><button id="restart" class="ghost">RESTART</button><button id="exit" class="ghost">EXIT</button></div>
+</div></div>
+<script type="module" src="./src/ar08_call.js"></script>
+</body>
+</html>
